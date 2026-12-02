@@ -77,8 +77,8 @@ or changes still gets its probe.
 
 ## Walked
 
-Before the review is sent, write the `**Walked:**` line - in `plan.md`, or in `request.md` when the
-change skipped the plan: what you did on each screen and what it showed, how the user reaches each
+Before the review is sent, write the `**Walked:**` line in `plan.md` - or, when the change skipped the plan, the
+same content in the report: what you did on each screen and what it showed, how the user reaches each
 state, and each probe's request, caller, status and the part of the response or stored state the
 claim is about. A change with no screen and no route writes `none - <why>`. If you could not reach
 the app, the line says so and names the steps and requests you handed the user.

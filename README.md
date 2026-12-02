@@ -23,7 +23,7 @@ INTAKE → PLAN → BUILD → VALIDATE → PR
 | Component | Invoke | What it does |
 | --- | --- | --- |
 | `sail` skill | `/ship:sail` | Runs the whole flow for one change |
-| `tlc-spec-lean` skill (bundled) | `/ship:tlc-spec-lean` | Plan, build, the live walk and the fresh reviewer that `sail` runs |
+| `tlc-spec-lean` skill (bundled) | `/ship:tlc-spec-lean` | Plan (with a fresh sub-agent that breaks risky plans before you see them), build, the live walk and the fresh reviewer that `sail` runs |
 | `the-judge` skill (bundled) | `/ship:the-judge` | Evidence-first code review that `sail` runs as its last review pass |
 | `verifier` agent | spawned by `sail` | Tries to refute the-judge's findings with evidence and mutations, then hunts the diff for missed blockers |
 
@@ -35,7 +35,7 @@ for the full ceremony:
 | Size | When | Plan | Validate |
 | --- | --- | --- | --- |
 | XS | config, copy, a one-liner | the goal statement | project tests for touched files + `/code-review low` |
-| S | roughly under 3 files, no hard-to-reverse decision | the request and its answers, no plan | full gate |
+| S | roughly under 3 files, no hard-to-reverse decision | the request and its assumed decisions in `request.md`, no plan | full gate |
 | M/L | anything bigger | full plan with criteria | full gate |
 
 **Few stops.** `sail` takes its own recommendations and keeps going. It stops for you at plan

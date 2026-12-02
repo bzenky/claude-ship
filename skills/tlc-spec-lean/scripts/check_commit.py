@@ -28,8 +28,7 @@ After a passing message it prints what the run still owes, because a command's o
 agent after a compaction, where a rule it read hours earlier may not:
   - untracked files outside .specs/ - not in any commit; the build ends with a clean tree (rule 4),
     so commit them, delete them, or ignore them. Browser and test tools leave output behind.
-  - per feature with an approved plan.md - or a request.md and no plan.md, when the change skipped
-    the plan - the next step its lines show: send the review, wait for it, make the one fix pass,
+  - per feature with an approved plan.md, the next step its lines show: send the review, wait for it, make the one fix pass,
     or report. The `**Fix pass:**` line, not a later commit, says the fix pass happened, so a
     review that needs no change closes too. A plan with a screen or a `## Surface` route owes the
     live walk first: the review is not sent until the `**Walked:**` line records it.
@@ -133,8 +132,8 @@ def plan_lines(path):
 def next_steps(root):
     """(feature, what follows) for each feature whose run has started and is not reported yet.
 
-    The run's lines live in plan.md once it is approved, or in request.md when the change skipped
-    the plan. A plan.md not yet approved owes no build step.
+    The run's lines live in plan.md once it is approved. A plan.md not yet approved owes no build step;
+    a change that skipped the plan has no lines to read.
     """
     base = os.path.join(root, ".specs", "features")
     if not os.path.isdir(base):
@@ -142,14 +141,10 @@ def next_steps(root):
     out = []
     for name in sorted(os.listdir(base)):
         plan = os.path.join(base, name, "plan.md")
-        request = os.path.join(base, name, "request.md")
-        if os.path.isfile(plan):
-            lines, where = plan_lines(plan), "plan.md"
-            if not any(APPROVED_RE.match(s) for s in lines):
-                continue
-        elif os.path.isfile(request):
-            lines, where = plan_lines(request), "request.md"
-        else:
+        if not os.path.isfile(plan):
+            continue
+        lines, where = plan_lines(plan), "plan.md"
+        if not any(APPROVED_RE.match(s) for s in lines):
             continue
         sent = next((REVIEW_SENT_RE.match(s) for s in lines if REVIEW_SENT_RE.match(s)), None)
         fixed = any(FIX_DONE_RE.match(s) for s in lines)
@@ -168,11 +163,9 @@ def next_steps(root):
                               f"{' and '.join(todo)}, and write the `**Walked:**` line in plan.md with what "
                               "you did and what came back (references/build.md)"))
         elif not sent:
-            first = ("; a screen or a route the change reaches is walked first and written on `**Walked:**` "
-                     "in request.md" if where == "request.md" and not walked(lines) else "")
             out.append((name, "after its last build commit, send the review (references/review.md): "
                               "the build is not done until a fresh sub-agent has reviewed it and the "
-                              "one fix pass is committed" + first))
+                              "one fix pass is committed"))
         elif not reviewed:
             out.append((name, f"the review was sent at {sent.group(1)}; wait for it, then make the one "
                               "fix pass"))

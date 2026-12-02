@@ -28,7 +28,8 @@ import sys
 
 LEAN_SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tlc-spec-lean", "scripts")
 sys.path.insert(0, os.path.normpath(LEAN_SCRIPTS))
-from check_commit import FIX_DONE_RE, next_steps, plan_lines  # noqa: E402
+from check_commit import FIX_DONE_RE, REVIEW_SENT_RE, next_steps, plan_lines  # noqa: E402
+from lean_config import walked  # noqa: E402
 
 FULL = [
     ("intake", "goal, size and base stated in the first message and written here"),
@@ -70,6 +71,25 @@ def read_sail(path):
         else:
             fields[key] = value
     return fields, assumed
+
+
+def request_next(feature_dir):
+    """S keeps its run lines in Sail's request.md, which tlc-spec-lean's check_commit no longer reads."""
+    path = os.path.join(feature_dir, "request.md")
+    if not os.path.isfile(path):
+        return "no request.md: save the user's request in it verbatim, then the `assumed:` decisions"
+    lines = plan_lines(path)
+    sent = next((m for m in map(REVIEW_SENT_RE.match, lines) if m), None)
+    if any(FIX_DONE_RE.match(s) for s in lines):
+        return None
+    if not sent:
+        if not walked(lines):
+            return ("after the last build commit, walk each screen and probe each route the change adds "
+                    "or changes, and write `**Walked:**` in request.md, then send the review")
+        return "send the review (references/review.md), with request.md as the spec"
+    if not os.path.isfile(os.path.join(feature_dir, "review.md")):
+        return f"the review was sent at {sent.group(1)}; wait for it, then make the one fix pass"
+    return "make the one fix pass, write `**Fix pass:** done - <what it changed>` in request.md, commit"
 
 
 def lean_closed(feature_dir):
@@ -115,6 +135,10 @@ def report(root):
             if stage == "validate/2-review" and lean_closed(os.path.join(base, feature)):
                 out.append("  tlc-spec-lean's fix pass is recorded: set `stage: validate/3-code-review`; "
                            "Sail still owes Validate 3-8 and the PR")
+            elif size == "S" and stage != "plan":
+                step = request_next(os.path.join(base, feature))
+                if step:
+                    out.append(f"  tlc-spec-lean: {step}")
             elif feature in lean:
                 out.append(f"  tlc-spec-lean: {lean[feature]}")
         lines.append("\n".join(out))

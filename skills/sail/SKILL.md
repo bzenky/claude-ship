@@ -115,7 +115,7 @@ yourself.
 | Size | When | Plan artifact | Validate |
 | --- | --- | --- | --- |
 | **XS** | config, copy, a one-liner, no new branch of behaviour | none, the goal statement is the plan | project tests for touched files + `/code-review low` |
-| **S** | roughly under 3 files, no one-way door | `request.md` with the answers, no `plan.md` (tlc-spec-lean's short path) | full gate |
+| **S** | roughly under 3 files, no one-way door | Sail's `request.md`, no `plan.md` (tlc-spec-lean's no-plan path) | full gate |
 | **M/L** | anything bigger, or any one-way door | full `plan.md` | full gate |
 
 Write `.specs/features/<feature>/sail.md` for every size, XS included, as soon as these are decided,
@@ -139,15 +139,23 @@ Validate 3-8 and the PR. It exits 1 on a missing field or an unknown stage; fix 
 
 ## 1. Plan (stop for M/L)
 
-Run tlc-spec-lean's Plan phase as its references say (for S, its short path in `request.md`), with
-these additions:
+Run tlc-spec-lean's Plan phase as its references say (for S, its no-plan path), with these
+additions:
 
-- M/L: ask the product decisions and present the plan in the same message, each decision with its
-  recommendation, and stop for approval. The `**Approved**:` line quotes the user's words, as
-  tlc-spec-lean's rule 1 says; never fill it on your own.
-- S: write each product decision under the request in `request.md` as
-  `assumed: <decision> - <recommendation and why>`, not as an answer from the user, and build. The
-  reviewer then sees which calls were the user's and which were yours.
+- M/L: when tlc-spec-lean owes its break-the-plan round (a third-party write or a one-way door), run
+  it before the stop, so the plan you present already carries its `**Break the plan:**` line. Then
+  ask the product decisions and present the plan in the same message, each decision with its
+  recommendation, and stop for approval. The user's reply goes verbatim under the plan's
+  `## Answers`, and the `**Approved**:` line quotes their words, as tlc-spec-lean's rules 1 and 7
+  say; never fill either on your own.
+- S: tlc-spec-lean keeps no file for a change without a plan, so Sail keeps one:
+  `.specs/features/<feature>/request.md` holds the user's request verbatim, saved before anything
+  else, then each product decision as `assumed: <decision> - <recommendation and why>`, not as an
+  answer from the user, then the `**Walked:**`, `**Review:**` and `**Fix pass:**` lines in
+  tlc-spec-lean's formats. The reviewer gets the request and those decisions from this file, so it
+  sees which calls were the user's and which were yours. A third-party behaviour the change relies
+  on is verified (a sandbox, a test, the vendor's docs) or it is a stop: tlc-spec-lean never lets it
+  be assumed.
 
 - In the plan, name the data shape and its organising structure before the path.
 - When a question is a fact you could observe by running something (behaviour, output, layout), run a
