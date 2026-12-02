@@ -26,7 +26,9 @@ Usage:
   python3 <sail-dir>/scripts/sail_next.py --stage STAGE [--feature NAME] [--root DIR]
 
 --stage rewrites the `stage:` line of the feature's sail.md (the only open run when --feature is
-omitted), then prints the report. It refuses a stage that the feature's size does not have.
+omitted), then prints the report. It accepts the current stage, the next one in order, any earlier
+one (a re-round), or `done` (the run ends); it refuses a stage the size does not have and a move that
+skips a stage, so a conditional step is entered and decided there, not jumped over.
 
 Exit codes: 0 read or moved, 1 a sail.md is missing a field or names an unknown size or stage,
 2 --stage could not be applied (no such run, several open runs without --feature, or an unknown stage).
@@ -200,6 +202,13 @@ def set_stage(root, stage, feature=None):
     order = [s for s, _ in STAGES[size]]
     if stage not in order:
         return f"`{feature}`: stage `{stage}` is not a {size} stage: {', '.join(order)}"
+    current = fields.get("stage")
+    at = order.index(current) if current in order else -1
+    if stage != "done" and order.index(stage) > at + 1:
+        nxt = order[at + 1]
+        skipped = ", ".join(order[at + 1:order.index(stage)])
+        return (f"`{feature}`: `{current or 'no stage'}` -> `{stage}` skips {skipped}; "
+                f"move to `{nxt}` first and do or decide what it owes")
     with open(path, encoding="utf-8") as f:
         text = f.read()
     if STAGE_LINE_RE.search(text):

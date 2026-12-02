@@ -88,7 +88,7 @@ ones are listed with their size and go to the tracker only after you agree.
   inferred or guess.
 - **State on disk.** Goal, size, base, stage, the PR link, each gate's result and every `assumed:` call live in
   `.specs/features/<feature>/sail.md`; `skills/sail/scripts/sail_next.py --stage <stage>` is the only way the stage
-  moves, and it prints what the new stage owes; without `--stage` it reads the run back after a
+  moves: one stage forward at a time, and it prints what the new stage owes; without `--stage` it reads the run back after a
   compaction. An S change's product decisions stay in `request.md`, and the script lists them too.
 
 **Your conventions win.** PR title format, PR template, commit style and the review bot's trigger and done signal come
@@ -125,7 +125,7 @@ claude plugin update ship@bzenky
 └── icon.png           # rendered from assets/icon.svg
 agents/verifier.md
 skills/
-├── sail/              # the flow, scripts/sail_next.py; references/principles/ from pstack, MIT
+├── sail/              # the flow, scripts/sail_next.py and its selftest.py; references/principles/ from pstack, MIT
 ├── tlc-spec-lean/     # bundled, CC-BY-4.0, see NOTICE.md
 └── the-judge/         # bundled, CC-BY-4.0, see NOTICE.md
 assets/icon.svg

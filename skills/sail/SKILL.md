@@ -165,8 +165,10 @@ assumed: base main - CLAUDE.md names it
 Move the run as each stage and each Validate step starts with
 `python3 <skills>/sail/scripts/sail_next.py --stage <stage>` from the project root (for example
 `--stage validate/4-judge`; add `--feature <name>` when more than one run is open). Never edit the
-`stage:` line by hand: the command rewrites it, refuses a stage the size does not have, and prints
-what the new stage owes, so no stage change happens without that check. The chat does not survive a
+`stage:` line by hand, and never silence the command's output: it rewrites the line, prints what the
+new stage owes, and refuses a stage the size does not have or a move that skips one. Move one stage
+at a time, including a conditional step such as `validate/1-shared`: enter it, then decide there
+whether it applies. Moving back for a re-round and `--stage done` to end the run are always allowed. The chat does not survive a
 compaction; `sail.md` and tlc-spec-lean's files do. On resume, run `sail_next.py` without `--stage`.
 Both forms print the goal, what the current stage owes, the stage after it, the gates, every
 `assumed:` line from `sail.md` and `request.md`, and through Validate step 2 tlc-spec-lean's own next
