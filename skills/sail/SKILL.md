@@ -35,7 +35,9 @@ lists both files' `assumed:` lines; that list goes at the top of the final repor
 Stop anyway, whatever the mode, when:
 
 - the change needs a one-way door that the user has not approved in a plan: a migration, a change to
-  a public API or a stored shape, deleting or rewriting data;
+  a public API or a stored shape, deleting or rewriting data. Writing a new key, or a new format for a
+  value, into stored data (a file, a table, a cache, a message) is a stored-shape change even when it
+  is additive and old code ignores it: once data is written, the format changes only by migrating it;
 - the evidence rules out the change that was asked for;
 - the ticket or request is not ready to build from (Intake step 2);
 - a test, build or lint command was red before the change;
@@ -149,7 +151,7 @@ yourself.
 | --- | --- | --- | --- |
 | **XS** | config, copy, a one-liner, no new branch of behaviour | none, the goal statement is the plan | project tests for touched files + `/code-review low` |
 | **S** | roughly under 3 files, no one-way door | Sail's `request.md`, no `plan.md` (tlc-spec-lean's no-plan path) | full gate |
-| **M/L** | anything bigger, or any one-way door | full `plan.md` | full gate |
+| **M/L** | anything bigger, or any one-way door, a new stored key included | full `plan.md` | full gate |
 
 Write `.specs/features/<feature>/sail.md` for every size, XS included, as soon as these are decided,
 one `key: value` per line:

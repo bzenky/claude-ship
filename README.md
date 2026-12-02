@@ -41,7 +41,7 @@ for the full ceremony:
 | --- | --- | --- | --- |
 | XS | config, copy, a one-liner | the goal statement | project tests for touched files + `/code-review low` |
 | S | roughly under 3 files, no hard-to-reverse decision | the request and its assumed decisions in `request.md`, no plan | full gate |
-| M/L | anything bigger | full plan with criteria | full gate |
+| M/L | anything bigger, or any one-way door: a migration, a public API, or a stored shape (a new optional key included) | full plan with criteria | full gate |
 
 **Few stops.** `sail` takes its own recommendations and keeps going. It stops for you at plan
 approval (M/L only), before the first push and draft PR, before it writes to the tracker, and before
