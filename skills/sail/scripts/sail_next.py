@@ -34,7 +34,7 @@ from check_commit import FIX_DONE_RE, REVIEW_SENT_RE, next_steps, plan_lines  # 
 from lean_config import walked  # noqa: E402
 
 FULL = [
-    ("intake", "goal, size and base stated in the first message and written here"),
+    ("intake", "ticket key and title, readiness gaps, goal, size and base stated in the first message; goal, size and base written here"),
     ("plan", "tlc-spec-lean's Plan; M/L stops for approval, S records `assumed:` lines in request.md"),
     ("build", "tlc-spec-lean's Build, each slice committed, the `**Walked:**` line written"),
     ("validate/0-rebase", "rebase onto the base, update deps and schema, re-walk what the rebase touched"),
@@ -51,7 +51,7 @@ FULL = [
     ("done", ""),
 ]
 XS = [
-    ("intake", "goal, size and base stated in the first message and written here"),
+    ("intake", "ticket key and title, readiness gaps, goal, size and base stated in the first message; goal, size and base written here"),
     ("build", "the change, committed"),
     ("validate/xs", "tests for touched files, `/code-review low`, one look at the screen or route"),
     ("pr", "stop before the first push with the gate checklist and the `assumed:` list, then the draft PR and `pr:`"),

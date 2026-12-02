@@ -29,6 +29,11 @@ INTAKE → PLAN → BUILD → VALIDATE → PR → DOCK
 
 ## How `sail` works
 
+**Ready first.** At intake `sail` names the ticket key and title, then checks that the ticket says
+what done looks like, that its comments agree with its description, that no other ticket owns the
+change, and that what it names exists. A gap the code answers is no gap; one with a single cheap
+reading becomes an `assumed:` line; anything else stops with the questions before any plan.
+
 **Size first.** At intake `sail` recommends a size with one line of why, so small changes don't pay
 for the full ceremony:
 
@@ -43,7 +48,7 @@ approval (M/L only), before the first push and draft PR, before it writes to the
 the PR is marked ready (every push after that stops too). Later pushes to the draft don't stop. Every call it
 makes for you is recorded as an `assumed:` line in `sail.md`, shown with the push question, and listed
 at the top of the final report. It still stops on a one-way door you didn't approve, evidence against
-the request, a command that was red before the change, or two failed fixes on the same premise. Say
+the request, a ticket that isn't ready, a command that was red before the change, or two failed fixes on the same premise. Say
 `careful` in the request to bring every stop back.
 
 **The full gate**, in order, each step on the code the previous one left:

@@ -36,13 +36,14 @@ Stop anyway, whatever the mode, when:
 - the change needs a one-way door that the user has not approved in a plan: a migration, a change to
   a public API or a stored shape, deleting or rewriting data;
 - the evidence rules out the change that was asked for;
+- the ticket or request is not ready to build from (Intake step 2);
 - a test, build or lint command was red before the change;
 - two fixes on the same premise have failed the same gate (`attack-the-premise.md`);
 - a product decision is one where a wrong guess costs more than the question, for example two
   readings of the request that lead to different screens or different stored data.
 
 **`careful`**: when the request says `careful`, or the project's `CLAUDE.md` or the user's memory asks
-for it, every stop comes back: size and base at intake, the plan for S too, each commit and each push.
+for it, every stop comes back: every readiness gap, size and base at intake, the plan for S too, each commit and each push.
 
 ## Precedence
 
@@ -122,9 +123,22 @@ yourself.
    many tickets, search them for the change's key terms instead of listing them all. Say which of these
    changed what you will build. With no ticket, the request is the source; name the feature folder
    after the change.
-2. If `.specs/STATE.md` has a `## Handoff` for this feature, read it and say so.
-3. Restate the goal (above).
-4. Pick the size, with one line of why, and the base branch the PR will target. The base decides the
+2. Check that the source is ready to build from. Name the ticket key and title in your first message,
+   so a wrong number is caught before any work rests on it. Then check the ticket or request, comments
+   included, for:
+   - **done is defined**: acceptance criteria, or a description concrete enough to derive a check from;
+   - **one story**: the comments don't contradict the description, or each other, on what to build;
+   - **still open and unowned**: the ticket isn't closed, and no sibling or linked ticket owns or has
+     already shipped the change;
+   - **references resolve**: the screens, fields, endpoints or files it names exist (one search each).
+
+   A gap the code or the project's docs answer is no gap. A gap with one reasonable reading, where a
+   wrong guess costs a small rework, is taken on that reading and recorded as `assumed:`. Any other gap
+   is a stop: ask every question in one message, each with the reading you recommend and what changes
+   if it is wrong, and plan nothing until the answers come.
+3. If `.specs/STATE.md` has a `## Handoff` for this feature, read it and say so.
+4. Restate the goal (above).
+5. Pick the size, with one line of why, and the base branch the PR will target. The base decides the
    diff every later stage reads: take it from the project's `CLAUDE.md`, else the ticket, else
    `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`. State both in the first message
    with how you got them, so a wrong one is corrected before any work rests on it, and record them as
