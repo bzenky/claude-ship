@@ -3,7 +3,7 @@
 sail_next.py - what a Sail run still owes, read from each feature's sail.md.
 
 check_commit.py tracks tlc-spec-lean's stages and stops at "the report remains" once the fix pass
-is recorded, while Sail still owes Validate steps 3-8 and the PR. This reads Sail's own state, so
+is recorded, while Sail still owes Validate steps 3-8, the PR and Dock. This reads Sail's own state, so
 after a compaction one command says where the run is, instead of a rule read hours earlier.
 Through Validate step 2 it also prints check_commit's next step for the feature.
 
@@ -14,6 +14,8 @@ sail.md holds one `key: value` per line (a leading `- ` is fine):
     base: <base branch>
     stage: <one of the stages below for that size>
     assumed: <decision> - <why>        (any number)
+    gate: <name> - <ran|skipped|red> - <result or why>   (any number)
+    pr: <url>                          (once the draft PR is open)
 
 Usage:
   python3 <sail-dir>/scripts/sail_next.py [--root DIR]
@@ -44,23 +46,25 @@ FULL = [
     ("validate/6-fix", "spot-check the verifier's evidence, fix what it confirmed and found"),
     ("validate/7-reround", "if a fix changed behaviour: tests, re-walk, one scoped verifier round"),
     ("validate/8-commands", "the repo's test, build and lint commands pass at HEAD"),
-    ("pr", "stop before push with the results and the `assumed:` list, then the draft PR and Handoff"),
+    ("pr", "stop before the first push with the gate checklist and the `assumed:` list, then the draft PR, `pr:` and Handoff"),
+    ("dock", "answer review comments and failing checks, push to the draft, stop at \"mark it ready?\""),
     ("done", ""),
 ]
 XS = [
     ("intake", "goal, size and base stated in the first message and written here"),
     ("build", "the change, committed"),
     ("validate/xs", "tests for touched files, `/code-review low`, one look at the screen or route"),
-    ("pr", "stop before push with the results and the `assumed:` list, then the draft PR"),
+    ("pr", "stop before the first push with the gate checklist and the `assumed:` list, then the draft PR and `pr:`"),
+    ("dock", "answer review comments and failing checks, push to the draft, stop at \"mark it ready?\""),
     ("done", ""),
 ]
 STAGES = {"XS": XS, "S": FULL, "M": FULL, "L": FULL}
 LEAN_STAGES = {"plan", "build", "validate/0-rebase", "validate/1-shared", "validate/2-review"}
-FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed)\s*:\s*(.*)$", re.IGNORECASE)
+FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|gate|pr)\s*:\s*(.*)$", re.IGNORECASE)
 
 
 def read_sail(path):
-    fields, assumed = {}, []
+    fields, assumed, gates = {}, [], []
     for line in plan_lines(path):
         m = FIELD_RE.match(line)
         if not m:
@@ -68,9 +72,11 @@ def read_sail(path):
         key, value = m.group(1).lower(), m.group(2).strip()
         if key == "assumed":
             assumed.append(value)
+        elif key == "gate":
+            gates.append(value)
         else:
             fields[key] = value
-    return fields, assumed
+    return fields, assumed, gates
 
 
 def request_next(feature_dir):
@@ -110,7 +116,7 @@ def report(root):
         path = os.path.join(base, feature, "sail.md")
         if not os.path.isfile(path):
             continue
-        fields, assumed = read_sail(path)
+        fields, assumed, gates = read_sail(path)
         missing = [k for k in ("goal", "size", "base", "stage") if not fields.get(k)]
         if missing:
             errors.append(f"`{feature}`: sail.md has no {', '.join(missing)} line")
@@ -131,10 +137,13 @@ def report(root):
                f"  goal: {fields['goal']}",
                f"  stage {stage}: {owes}",
                f"  then: {order[i + 1]}"]
+        if fields.get("pr"):
+            out.append(f"  pr: {fields['pr']}")
+        out += [f"  gate: {g}" for g in gates]
         if size != "XS" and stage in LEAN_STAGES:
             if stage == "validate/2-review" and lean_closed(os.path.join(base, feature)):
                 out.append("  tlc-spec-lean's fix pass is recorded: set `stage: validate/3-code-review`; "
-                           "Sail still owes Validate 3-8 and the PR")
+                           "Sail still owes Validate 3-8, the PR and Dock")
             elif size == "S" and stage != "plan":
                 step = request_next(os.path.join(base, feature))
                 if step:

@@ -2,7 +2,7 @@
 
 # ship
 
-A Claude Code plugin that takes one change, from a ticket or a plain request, to an open draft pull request, with
+A Claude Code plugin that takes one change, from a ticket or a plain request, to a draft pull request ready to mark ready, with
 stops where a human has to decide and an independent check before anything is called done.
 
 > **An experiment.** `ship` is my test of merging two skills I already rely on, tlc-spec-lean
@@ -13,9 +13,9 @@ stops where a human has to decide and an independent check before anything is ca
 > see [Credits](#credits).
 
 ```
-INTAKE → PLAN → BUILD → VALIDATE → PR
-          stop                       stop before push
-          (M/L)
+INTAKE → PLAN → BUILD → VALIDATE → PR → DOCK
+          stop                       stop before    stop before
+          (M/L)                      first push     mark ready
 ```
 
 ## What's inside
@@ -39,7 +39,8 @@ for the full ceremony:
 | M/L | anything bigger | full plan with criteria | full gate |
 
 **Few stops.** `sail` takes its own recommendations and keeps going. It stops for you at plan
-approval (M/L only), before the push and draft PR, and before it writes to the tracker. Every call it
+approval (M/L only), before the first push and draft PR, before it writes to the tracker, and before
+the PR is marked ready (every push after that stops too). Later pushes to the draft don't stop. Every call it
 makes for you is recorded as an `assumed:` line in `sail.md`, shown with the push question, and listed
 at the top of the final report. It still stops on a one-way door you didn't approve, evidence against
 the request, a command that was red before the change, or two failed fixes on the same premise. Say
@@ -57,6 +58,19 @@ the request, a command that was red before the change, or two failed fixes on th
 5. One `ship:verifier` subagent refutes the judge's findings and hunts for missed blockers.
 6. Fixes, then at most one more scoped verifier round; the repo's test, build and lint commands pass.
 
+Each gate's result goes on a `gate:` line in `sail.md`, and the push question and final report show
+that list, so whether a gate ran is never left to memory.
+
+**Dock.** Once the draft PR is open, `sail` watches it: it fixes valid review comments and answers the
+rest, fixes failing checks caused by the diff, updates the branch when the base moves, pushes, keeps
+the PR description current and re-triggers your review bot. It stops at "mark it ready?" once the bot
+gives its done signal and every check is green. The bot's trigger, re-trigger and done signal come
+from your `CLAUDE.md` or memory.
+
+**Small follow-ups ship in the PR.** A finding outside the request that is XS or S, in files the diff
+already touches, with no one-way door, is fixed in its own commit and recorded as `assumed:`. Bigger
+ones are listed with their size and go to the tracker only after you agree.
+
 **Habits it holds in every stage:**
 
 - **Goal first.** The first message and the final report state the goal, the problem behind it and
@@ -66,11 +80,11 @@ the request, a command that was red before the change, or two failed fixes on th
   failing, and prove it works on the real artifact.
 - **Evidence-labelled replies.** Every claim a decision or the report rests on is marked measured,
   inferred or guess.
-- **State on disk.** Goal, size, base, stage and every `assumed:` call live in
+- **State on disk.** Goal, size, base, stage, the PR link, each gate's result and every `assumed:` call live in
   `.specs/features/<feature>/sail.md`; `skills/sail/scripts/sail_next.py` reads it back after a
   compaction and names what the run still owes.
 
-**Your conventions win.** PR title format, PR template, commit style and review-bot comments come
+**Your conventions win.** PR title format, PR template, commit style and the review bot's trigger and done signal come
 from the project's `CLAUDE.md` and your Claude Code memory, not from the plugin.
 
 ## Requirements

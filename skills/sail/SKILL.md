@@ -1,17 +1,17 @@
 ---
 name: sail
-description: 'Takes one change, from a ticket or a plain request, to an open draft PR: size it, plan, build, validate (a fresh reviewer, code-review, the-judge, one verifier that refutes the judge), then open the PR. Runs tlc-spec-lean for plan/build/review and the-judge for the last review pass; adds goal restatement, lean-code principles and evidence-labelled replies. Use when the user says "sail", "/ship:sail", "take this ticket to a PR", "build this and open a PR", "plan, build, validate and open the PR", or hands over a ticket or a feature/fix request to deliver end to end in an existing repo. Do NOT use for reviewing someone else''s PR (use the-judge), for babysitting an open PR, for a design doc, or for a throwaway prototype or a brand-new project that will not end in a PR.'
+description: 'Takes one change, from a ticket or a plain request, to a draft PR that is ready to mark ready: size it, plan, build, validate (a fresh reviewer, code-review, the-judge, one verifier that refutes the judge), open the PR, then dock it (answer review comments and failing checks until the review bot and CI are green). Runs tlc-spec-lean for plan/build/review and the-judge for the last review pass; adds goal restatement, lean-code principles and evidence-labelled replies. Use when the user says "sail", "/ship:sail", "take this ticket to a PR", "build this and open a PR", "plan, build, validate and open the PR", hands over a ticket or a feature/fix request to deliver end to end in an existing repo, or resumes a Sail run whose PR is open. Do NOT use for reviewing someone else''s PR (use the-judge), for babysitting a PR no Sail run opened, for a design doc, or for a throwaway prototype or a brand-new project that will not end in a PR.'
 ---
 
 # Sail
 
-One change, from a ticket or a plain request, intake to draft PR. Sail owns the order of the stages and the stops; the stages themselves
+One change, from a ticket or a plain request, intake to a draft PR ready to mark ready. Sail owns the order of the stages and the stops; the stages themselves
 belong to the skills it calls, so read them rather than re-deriving them here.
 
 ```
-INTAKE → PLAN → BUILD → VALIDATE → PR
-          stop                       stop before push
-          (M/L)
+INTAKE → PLAN → BUILD → VALIDATE → PR → DOCK
+          stop                       stop before    stop before
+          (M/L)                      first push     mark ready
 ```
 
 ## Stops
@@ -20,11 +20,14 @@ Sail runs on its own recommendations by default. It stops for the user only at:
 
 1. **Plan approval, M/L only**: every product decision and the plan in one message, each decision
    with its recommendation, so "ok" approves all of it.
-2. **Before `git push`** and opening the draft PR.
+2. **Before the first `git push`** and opening the draft PR. Later pushes to the same PR while it is
+   a draft don't stop.
 3. **Before writing to the tracker**: creating a follow-up ticket or editing an existing one.
+4. **Before marking the PR ready for review**, and before every push once it is ready: a push to a
+   ready PR usually runs the full CI suite and notifies reviewers.
 
 Everywhere else, take the recommendation and keep going: the size, the base branch, reading a
-handoff, an S or XS change's product decisions, each commit, each fix. Write each decision the user
+handoff, an S or XS change's product decisions, each commit, each fix, each push to the draft. Write each decision the user
 did not make to `sail.md` as `assumed: <decision> - <why>` in the turn you make it, and list them at
 the top of the final report.
 
@@ -39,14 +42,17 @@ Stop anyway, whatever the mode, when:
   readings of the request that lead to different screens or different stored data.
 
 **`careful`**: when the request says `careful`, or the project's `CLAUDE.md` or the user's memory asks
-for it, every stop comes back: size and base at intake, the plan for S too, and each commit.
+for it, every stop comes back: size and base at intake, the plan for S too, each commit and each push.
 
 ## Precedence
 
 The project's `CLAUDE.md` and the user's memory win over Sail: PR title format, PR template, branch
-names, commit style, review-bot comments, attribution lines. Sail wins over the defaults of the skills
+names, commit style, attribution lines, and the review bot: its trigger comment, its re-trigger
+comment, how to answer and resolve its threads, and the signal that it is done (a score, a reaction, an
+approval). With no review bot named, Sail skips the bot steps in Dock. Sail wins over the defaults of the skills
 it calls where it says so below (the-judge never posts; fixes from the passes after tlc-spec-lean's
-review are allowed; for S, a product decision Sail takes on its recommendation is recorded as assumed
+review are allowed; the user's answer at the first-push stop is the go-ahead tlc-spec-lean's rule 6
+asks for, and covers every later push to the same PR while it is a draft; for S, a product decision Sail takes on its recommendation is recorded as assumed
 instead of asked, which replaces tlc-spec-lean's rule 1 there). tlc-spec-lean's own rules
 hold everywhere else.
 
@@ -90,6 +96,14 @@ this file) before acting. Each is short; the table names when, the file says wha
 When a principle changed a decision, name it and the choice it changed, in the reply that reports that
 decision. Cite only files you read in this session.
 
+**Small follow-ups ship in this PR.** A finding from any pass or review comment that is outside the
+request but small goes into this PR: size XS or S, in files the diff already touches, no one-way door,
+and not already owned by another open ticket. Fix it in its own commit and record
+`assumed: fixed <finding> in this PR - <size>, <files>`. Anything else is a follow-up: list it with
+its size and why it is out, and raise it in the tracker only after the user agrees. tlc-spec-lean's
+review notes count as findings here: its one fix pass leaves them alone, so fix the small ones after
+that pass is committed, with the findings of Validate steps 3-6.
+
 **No is an acceptable answer.** Asked whether to do something, invited to add scope, or shown an
 approach, give your real judgment. Decline or push back when that is true; agreement is not the default.
 
@@ -101,9 +115,13 @@ yourself.
 
 ## 0. Intake
 
-1. If the branch or request names a ticket, fetch it (the project's tracker tool) and any business
-   rules the project's `CLAUDE.md` points to. With no ticket, the request is the source; name the
-   feature folder after the change.
+1. If the branch or request names a ticket, fetch it (the project's tracker tool) with its comments,
+   its linked issues, and the titles and statuses of the other tickets under the same parent, plus any
+   business rules the project's `CLAUDE.md` points to. Comments often change the scope the
+   description states; a sibling ticket may already own part of the change. When the parent holds
+   many tickets, search them for the change's key terms instead of listing them all. Say which of these
+   changed what you will build. With no ticket, the request is the source; name the feature folder
+   after the change.
 2. If `.specs/STATE.md` has a `## Handoff` for this feature, read it and say so.
 3. Restate the goal (above).
 4. Pick the size, with one line of why, and the base branch the PR will target. The base decides the
@@ -207,13 +225,16 @@ backstop.
    migrations or data. The tree is clean by now, so its default target, the current diff, may be
    empty: name the branch, and check that the files it reviewed match
    `git diff --stat <base>...HEAD`. Fix real bugs, in commits.
-4. `the-judge` over the local branch, chat only. There is no PR yet: replace its Step 0 `gh` calls with
-   `git diff <base>...HEAD` and treat it as round 1. In its Step 1, run the bypass scan as
-   `git diff <base>...HEAD | python3 <skills>/the-judge/scripts/scan_bypasses.py`; its `scripts/`
-   path is relative to the-judge's folder, not the project. Write its summary and findings in the
-   chat only, with no `findings.json` in the repo, and skip its Gate and Post steps. Its findings
-   never go on any PR, not even later; it is the user's private check.
-5. One `ship:verifier` subagent at the same `HEAD`, no other subagents. Its brief is this template
+4. `the-judge` over the local branch, in one subagent so its file reads stay out of the main context.
+   The subagent reads `<skills>/the-judge/SKILL.md` by path, edits nothing, spawns no subagents (it
+   runs the-judge's Step 3 passes one after another, as the-judge allows), and returns only the summary and the findings table (ID, severity, claim, file:line, evidence). Its
+   brief, after the goal line, carries these overrides: there is no PR yet, so replace Step 0's `gh`
+   calls with `git diff <base>...HEAD` and treat it as round 1; in Step 1 run the bypass scan as
+   `git diff <base>...HEAD | python3 <skills>/the-judge/scripts/scan_bypasses.py` (the path is
+   relative to the-judge's folder, not the project); write no `findings.json`; skip the Gate and Post
+   steps. Show the returned findings in the chat. They never go on any PR, not even later; it is the
+   user's private check. Without subagents, run it in the main thread with the same overrides.
+5. One `ship:verifier` subagent at the same `HEAD`. Its brief is this template
    and nothing else: no summary of the build, no judge reasoning, no hint of where to look.
 
    ```
@@ -233,14 +254,21 @@ backstop.
    only the report for the feature. A red command goes right after the goal in the final report,
    before anything else.
 
-If the change is security work and the project defines a security gate skill, run it after step 8;
-its NO-GO stops the PR.
+If the project defines a security gate skill, run it after step 8 when the change is security work or
+the project's rules say the change needs it (for example a new entry point, sign-in, tokens or
+permissions); its NO-GO stops the PR.
 
-## 4. PR (stop before push)
+**Gate checklist.** Keep one line per gate in `sail.md` as `gate: <name> - <ran|skipped|red> - <result
+or why skipped>`, written when the gate finishes: for M/L the plan-break round, then tests for touched files, walk, shared-output tests,
+fresh reviewer, code-review, judge, verifier, the repo's commands, and the security gate. XS lists the
+gates it runs. The push question and the final report show this list as it is in the file, so whether
+a gate ran is never left to memory.
 
-Ask before `git push`, in one message with what the user needs to decide it: the Validate results,
-the `assumed:` list from `sail.md`, and the follow-ups you would raise in the tracker, so one answer
-covers the push and the tickets. Then:
+## 4. PR (stop before the first push)
+
+Ask before the first `git push`, in one message with what the user needs to decide it: the gate
+checklist, the `assumed:` list from `sail.md`, and the follow-ups you would raise in the tracker, so
+one answer covers the push and the tickets. Then:
 
 - Open the PR **as a draft** against the base from intake, title and body per the project's convention
   and PR template. Fill the template; leave out empty sections and any generated-by footer.
@@ -253,12 +281,47 @@ List follow-ups (out-of-scope findings, residual risks) in the final report. Rai
 only after the user agrees, and never add scope to a ticket that is already in review, test or done:
 use an open ticket or a new one.
 
-Then write a `## Handoff` into `.specs/STATE.md` (PR state, pending reviews, flaky tests, next step).
+Write the PR's URL to `sail.md` as `pr: <url>`, then a `## Handoff` into `.specs/STATE.md` (PR
+state, pending reviews, flaky tests, next step), and give the final report.
+
+## 5. Dock (stop before mark ready)
+
+The PR is open as a draft; Dock takes it to the point where the user only has to say "mark it ready".
+Set `stage: dock`. Watch the PR with the host's PR watch tool if there is one; without one, tell the
+user Dock resumes when they say the PR changed, and end the turn. Never poll in a loop.
+
+On each change to the PR:
+
+- **A review comment, from the bot or a person.** Read the whole thread and the code it points to.
+  Valid: fix it in a commit (the follow-ups rule decides whether it belongs in this PR) and answer or
+  resolve the thread as the project's review-bot convention says. Not valid: reply with the evidence,
+  in the user's voice as their memory describes it. A comment from a person that asks for a product
+  or scope decision is a stop, not a fix.
+- **A failing check.** Read its log. Caused by the diff: fix it. Not caused by the diff: re-run it once
+  and say it looked flaky; red again, stop and report.
+- **The base moved or conflicts.** Update the branch the way the project merges (rebase or merge),
+  then run the tests for the touched files.
+- **After a fix that changed behaviour**, run the tests for the touched files and walk or probe again
+  what it touched, adding to `**Walked:**`, then one `ship:verifier` round scoped to the new commits,
+  as in Validate step 7, so the verified range ends at the commit you push. These rounds answer new
+  comments, so they do not count toward Validate's two. Write each as a `gate:` line. A fix bigger
+  than S, or one that opens a one-way door, is a stop.
+
+Then push (no stop while the PR is a draft), update the PR's title and body in the same step whenever
+what the PR does changed, re-trigger the review bot as the project says, and update the Handoff.
+
+Stop and ask "mark it ready?" when the review bot gives its done signal, every check is green at
+`HEAD`, and no review thread is waiting on an answer. With no review bot, green checks and no open
+thread are enough. Never mark the PR ready yourself. Once the user marks it or says to, every
+further push is a stop. Set `stage: done` when the PR is merged or the user ends the run.
 
 ## Final report
 
-Open with the goal, then the decisions you made for the user: each `assumed:` line from `sail.md`,
-one line each. Then: what changed, the size and why, what ran live (walked, probed, or handed to
-the user), the commands' result at `HEAD`, the reviewer's verdict and what its fix pass changed, the
-judge and verifier verdicts (what was fixed, what was refuted),
-the principles that changed a decision, open decisions, and the PR link. Every claim labelled.
+Give it when the draft PR opens, and again, shorter, at the Dock stop.
+
+Open with the goal, then any `red` gate, then the decisions you made for the user: each `assumed:`
+line from `sail.md`, one line each, then the rest of the gate checklist. Then: what changed, the size and why, what ran live (walked,
+probed, or handed to the user), the reviewer's verdict and what its fix pass changed, the judge and
+verifier verdicts (what was fixed, what was refuted), the principles that changed a decision, open
+decisions, follow-ups with their size, and the PR link. In the Dock report: the review comments and
+how each was answered, the checks, and what is left before "ready". Every claim labelled.
