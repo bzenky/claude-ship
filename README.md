@@ -46,7 +46,8 @@ for the full ceremony:
 **Few stops.** `sail` takes its own recommendations and keeps going. It stops for you at plan
 approval (M/L only), before the first push and draft PR, before it writes to the tracker, and before
 the PR is marked ready (every push after that stops too). Later pushes to the draft don't stop. Every call it
-makes for you is recorded as an `assumed:` line in `sail.md`, shown with the push question, and listed
+makes for you is recorded as an `assumed:` line (in `sail.md`, or in `request.md` for an S change's
+product decisions), shown with the push question, and listed
 at the top of the final report. It still stops on a one-way door you didn't approve, evidence against
 the request, a ticket that isn't ready, a command that was red before the change, or two failed fixes on the same premise. Say
 `careful` in the request to bring every stop back.
@@ -86,8 +87,9 @@ ones are listed with their size and go to the tracker only after you agree.
 - **Evidence-labelled replies.** Every claim a decision or the report rests on is marked measured,
   inferred or guess.
 - **State on disk.** Goal, size, base, stage, the PR link, each gate's result and every `assumed:` call live in
-  `.specs/features/<feature>/sail.md`; `skills/sail/scripts/sail_next.py` reads it back after a
-  compaction and names what the run still owes.
+  `.specs/features/<feature>/sail.md`; `skills/sail/scripts/sail_next.py --stage <stage>` is the only way the stage
+  moves, and it prints what the new stage owes; without `--stage` it reads the run back after a
+  compaction. An S change's product decisions stay in `request.md`, and the script lists them too.
 
 **Your conventions win.** PR title format, PR template, commit style and the review bot's trigger and done signal come
 from the project's `CLAUDE.md` and your Claude Code memory, not from the plugin.

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-sail_next.py - what a Sail run still owes, read from each feature's sail.md.
+sail_next.py - what a Sail run still owes, read from each feature's sail.md; with --stage, it also
+moves the run to a stage, so every stage change prints what the new stage owes.
 
 check_commit.py tracks tlc-spec-lean's stages and stops at "the report remains" once the fix pass
 is recorded, while Sail still owes Validate steps 3-8, the PR and Dock. This reads Sail's own state, so
@@ -17,10 +18,18 @@ sail.md holds one `key: value` per line (a leading `- ` is fine):
     gate: <name> - <ran|skipped|red> - <result or why>   (any number)
     pr: <url>                          (once the draft PR is open)
 
+An S change keeps its product decisions as `assumed:` lines in request.md, where tlc-spec-lean's
+reviewer reads them; the report counts and lists the `assumed:` lines of both files.
+
 Usage:
   python3 <sail-dir>/scripts/sail_next.py [--root DIR]
+  python3 <sail-dir>/scripts/sail_next.py --stage STAGE [--feature NAME] [--root DIR]
 
-Exit codes: 0 read, 1 a sail.md is missing a field or names an unknown size or stage.
+--stage rewrites the `stage:` line of the feature's sail.md (the only open run when --feature is
+omitted), then prints the report. It refuses a stage that the feature's size does not have.
+
+Exit codes: 0 read or moved, 1 a sail.md is missing a field or names an unknown size or stage,
+2 --stage could not be applied (no such run, several open runs without --feature, or an unknown stage).
 """
 
 import argparse
@@ -61,6 +70,7 @@ XS = [
 STAGES = {"XS": XS, "S": FULL, "M": FULL, "L": FULL}
 LEAN_STAGES = {"plan", "build", "validate/0-rebase", "validate/1-shared", "validate/2-review"}
 FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|gate|pr)\s*:\s*(.*)$", re.IGNORECASE)
+STAGE_LINE_RE = re.compile(r"^(?:-\s+)?stage\s*:.*$", re.IGNORECASE | re.MULTILINE)
 
 
 def read_sail(path):
@@ -77,6 +87,14 @@ def read_sail(path):
         else:
             fields[key] = value
     return fields, assumed, gates
+
+
+def request_assumed(feature_dir):
+    path = os.path.join(feature_dir, "request.md")
+    if not os.path.isfile(path):
+        return []
+    return [m.group(2).strip() for m in map(FIELD_RE.match, plan_lines(path))
+            if m and m.group(1).lower() == "assumed"]
 
 
 def request_next(feature_dir):
@@ -133,16 +151,19 @@ def report(root):
             continue
         i = order.index(stage)
         owes = dict(STAGES[size])[stage]
-        out = [f"`{feature}` ({size}, base {fields['base']}, {len(assumed)} assumed)",
+        decisions = [(a, "sail.md") for a in assumed]
+        decisions += [(a, "request.md") for a in request_assumed(os.path.join(base, feature))]
+        out = [f"`{feature}` ({size}, base {fields['base']}, {len(decisions)} assumed)",
                f"  goal: {fields['goal']}",
                f"  stage {stage}: {owes}",
                f"  then: {order[i + 1]}"]
         if fields.get("pr"):
             out.append(f"  pr: {fields['pr']}")
         out += [f"  gate: {g}" for g in gates]
+        out += [f"  assumed ({src}): {a}" for a, src in decisions]
         if size != "XS" and stage in LEAN_STAGES:
             if stage == "validate/2-review" and lean_closed(os.path.join(base, feature)):
-                out.append("  tlc-spec-lean's fix pass is recorded: set `stage: validate/3-code-review`; "
+                out.append("  tlc-spec-lean's fix pass is recorded: run `sail_next.py --stage validate/3-code-review`; "
                            "Sail still owes Validate 3-8, the PR and Dock")
             elif size == "S" and stage != "plan":
                 step = request_next(os.path.join(base, feature))
@@ -154,10 +175,56 @@ def report(root):
     return lines, errors
 
 
+def set_stage(root, stage, feature=None):
+    """Rewrite the stage line of one run's sail.md; return an error message, or None once written."""
+    base = os.path.join(root, ".specs", "features")
+    runs = []
+    if os.path.isdir(base):
+        for name in sorted(os.listdir(base)):
+            path = os.path.join(base, name, "sail.md")
+            if os.path.isfile(path) and (feature or read_sail(path)[0].get("stage") != "done"):
+                runs.append(name)
+    if feature:
+        if feature not in runs:
+            return f"no sail.md for `{feature}` under .specs/features/"
+    elif len(runs) != 1:
+        found = ", ".join(runs) or "none"
+        return f"--stage needs --feature when there is not exactly one open run (open: {found})"
+    else:
+        feature = runs[0]
+    path = os.path.join(base, feature, "sail.md")
+    fields = read_sail(path)[0]
+    size = fields.get("size", "").upper()
+    if size not in STAGES:
+        return f"`{feature}`: sail.md has no valid size line; write it before moving the stage"
+    order = [s for s, _ in STAGES[size]]
+    if stage not in order:
+        return f"`{feature}`: stage `{stage}` is not a {size} stage: {', '.join(order)}"
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if STAGE_LINE_RE.search(text):
+        text = STAGE_LINE_RE.sub(f"stage: {stage}", text, count=1)
+    else:
+        text = text.rstrip("\n") + f"\nstage: {stage}\n"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    print(f"`{feature}`: stage set to {stage}")
+    return None
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="sail_next.py", description="Print what each Sail run still owes.")
     p.add_argument("--root", default=".", help="project root that contains .specs/ (default: current dir)")
+    p.add_argument("--stage", help="move the run to this stage, then print the report")
+    p.add_argument("--feature", help="the run --stage applies to, when more than one is open")
     args = p.parse_args(argv)
+    if args.feature and not args.stage:
+        p.error("--feature only goes with --stage")
+    if args.stage:
+        err = set_stage(args.root, args.stage, args.feature)
+        if err:
+            print(f"ERROR {err}")
+            return 2
     lines, errors = report(args.root)
     for e in errors:
         print(f"ERROR {e}")

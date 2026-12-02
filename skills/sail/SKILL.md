@@ -28,8 +28,9 @@ Sail runs on its own recommendations by default. It stops for the user only at:
 
 Everywhere else, take the recommendation and keep going: the size, the base branch, reading a
 handoff, an S or XS change's product decisions, each commit, each fix, each push to the draft. Write each decision the user
-did not make to `sail.md` as `assumed: <decision> - <why>` in the turn you make it, and list them at
-the top of the final report.
+did not make as `assumed: <decision> - <why>` in the turn you make it: in `sail.md`, except an S
+change's product decisions, which go in `request.md` (see Plan) and only there. `sail_next.py`
+lists both files' `assumed:` lines; that list goes at the top of the final report.
 
 Stop anyway, whatever the mode, when:
 
@@ -161,13 +162,17 @@ stage: intake
 assumed: base main - CLAUDE.md names it
 ```
 
-Rewrite the `stage:` line as each stage and each Validate step starts (for example
-`stage: validate/4-judge`, `done` after the report). The chat does not survive a compaction; that file
-and tlc-spec-lean's files do. On resume and at each stage change, run
-`python3 <skills>/sail/scripts/sail_next.py` from the project root. It prints the goal, what the current
-stage owes, the stage after it, and through Validate step 2 tlc-spec-lean's own next step. Follow it
-over `check_commit.py`'s closing line, which stops at tlc-spec-lean's report while Sail still owes
-Validate 3-8 and the PR. It exits 1 on a missing field or an unknown stage; fix `sail.md` first.
+Move the run as each stage and each Validate step starts with
+`python3 <skills>/sail/scripts/sail_next.py --stage <stage>` from the project root (for example
+`--stage validate/4-judge`; add `--feature <name>` when more than one run is open). Never edit the
+`stage:` line by hand: the command rewrites it, refuses a stage the size does not have, and prints
+what the new stage owes, so no stage change happens without that check. The chat does not survive a
+compaction; `sail.md` and tlc-spec-lean's files do. On resume, run `sail_next.py` without `--stage`.
+Both forms print the goal, what the current stage owes, the stage after it, the gates, every
+`assumed:` line from `sail.md` and `request.md`, and through Validate step 2 tlc-spec-lean's own next
+step. Follow it over `check_commit.py`'s closing line, which stops at tlc-spec-lean's report while
+Sail still owes Validate 3-8 and the PR. It exits 1 on a missing field or an unknown stage, and 2
+when `--stage` cannot be applied; fix `sail.md` first.
 
 ## 1. Plan (stop for M/L)
 
@@ -281,7 +286,7 @@ a gate ran is never left to memory.
 ## 4. PR (stop before the first push)
 
 Ask before the first `git push`, in one message with what the user needs to decide it: the gate
-checklist, the `assumed:` list from `sail.md`, and the follow-ups you would raise in the tracker, so
+checklist, the `assumed:` list `sail_next.py` prints (from `sail.md` and `request.md`), and the follow-ups you would raise in the tracker, so
 one answer covers the push and the tickets. Then:
 
 - Open the PR **as a draft** against the base from intake, title and body per the project's convention
@@ -301,7 +306,7 @@ state, pending reviews, flaky tests, next step), and give the final report.
 ## 5. Dock (stop before mark ready)
 
 The PR is open as a draft; Dock takes it to the point where the user only has to say "mark it ready".
-Set `stage: dock`. Watch the PR with the host's PR watch tool if there is one; without one, tell the
+Run `sail_next.py --stage dock`. Watch the PR with the host's PR watch tool if there is one; without one, tell the
 user Dock resumes when they say the PR changed, and end the turn. Never poll in a loop.
 
 On each change to the PR:
@@ -327,14 +332,14 @@ what the PR does changed, re-trigger the review bot as the project says, and upd
 Stop and ask "mark it ready?" when the review bot gives its done signal, every check is green at
 `HEAD`, and no review thread is waiting on an answer. With no review bot, green checks and no open
 thread are enough. Never mark the PR ready yourself. Once the user marks it or says to, every
-further push is a stop. Set `stage: done` when the PR is merged or the user ends the run.
+further push is a stop. Run `sail_next.py --stage done` when the PR is merged or the user ends the run.
 
 ## Final report
 
 Give it when the draft PR opens, and again, shorter, at the Dock stop.
 
 Open with the goal, then any `red` gate, then the decisions you made for the user: each `assumed:`
-line from `sail.md`, one line each, then the rest of the gate checklist. Then: what changed, the size and why, what ran live (walked,
+line `sail_next.py` lists from `sail.md` and `request.md`, one line each, then the rest of the gate checklist. Then: what changed, the size and why, what ran live (walked,
 probed, or handed to the user), the reviewer's verdict and what its fix pass changed, the judge and
 verifier verdicts (what was fixed, what was refuted), the principles that changed a decision, open
 decisions, follow-ups with their size, and the PR link. In the Dock report: the review comments and

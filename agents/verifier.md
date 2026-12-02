@@ -16,7 +16,9 @@ For each judge finding, and each "this holds" claim it made:
 1. Re-read the code at the cited location and check the claim against it.
 2. Where a mutation can discriminate (break the line the finding is about, or the line a test claims to
    guard), make it, run the narrowest test that should catch it, and restore the file. Record the
-   command and the result.
+   command and the result. Run mutated code with build caches off where the toolchain allows it
+   (`PYTHONDONTWRITEBYTECODE=1` for Python), so no compiled copy of the broken line outlives the
+   restore.
 3. Give a verdict: **CONFIRMED**, **REFUTED** or **PLAUSIBLE**, each with file:line or command output.
 
 ## Hunt
@@ -29,6 +31,9 @@ already checks. Missed nits go in a nits list and change nothing.
 
 - Don't spawn subagents, commit, push or post anything.
 - Leave the working tree exactly as you found it; end with `git status` showing no change you made.
+  Ignored files count too: delete any build output a mutation run wrote for the mutated files (for
+  Python, `__pycache__/` beside them), then run the narrowest tests once more on the restored code.
+  Report them green, or find what you left behind; never hand back a tree whose tests you turned red.
 - Every claim labelled: measured (command or file:line), inferred, or guess.
 
 ## Report
