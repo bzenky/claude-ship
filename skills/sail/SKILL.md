@@ -1,12 +1,14 @@
 ---
 name: sail
-description: 'Takes one change, from a ticket or a plain request, to a draft PR that is ready to mark ready: size it, plan, build, validate (a fresh reviewer, code-review, the-judge, one verifier that refutes the judge), open the PR, then dock it (answer review comments and failing checks until the review bot and CI are green). Runs tlc-spec-lean for plan/build/review and the-judge for the last review pass; adds goal restatement, lean-code principles and evidence-labelled replies. Use when the user says "sail", "/ship:sail", "take this ticket to a PR", "build this and open a PR", "plan, build, validate and open the PR", hands over a ticket or a feature/fix request to deliver end to end in an existing repo, or resumes a Sail run whose PR is open. Do NOT use for reviewing someone else''s PR (use the-judge), for babysitting a PR no Sail run opened, for a design doc, or for a throwaway prototype or a brand-new project that will not end in a PR.'
+description: 'Takes one change, from a ticket or a plain request, to a draft PR that is ready to mark ready: size it, plan, build, validate (a fresh reviewer, code-review, the-judge, one verifier that refutes the judge), open the PR, then dock it (answer review comments and failing checks until the review bot and CI are green). Plans with EARS criteria a human approves, builds slice by slice with a live walk of every screen and route, and runs the-judge for the last review pass; adds goal restatement, lean-code principles and evidence-labelled replies. Use when the user says "sail", "/ship:sail", "take this ticket to a PR", "build this and open a PR", "plan, build, validate and open the PR", hands over a ticket or a feature/fix request to deliver end to end in an existing repo, or resumes a Sail run whose PR is open. Do NOT use for reviewing someone else''s PR (use the-judge), for babysitting a PR no Sail run opened, for a design doc, or for a throwaway prototype or a brand-new project that will not end in a PR.'
 ---
 
 # Sail
 
-One change, from a ticket or a plain request, intake to a draft PR ready to mark ready. Sail owns the order of the stages and the stops; the stages themselves
-belong to the skills it calls, so read them rather than re-deriving them here.
+One change, from a ticket or a plain request, intake to a draft PR ready to mark ready. The budget
+goes into what decides most of the result: one plan a human approves, the change used live, and
+readers who did not write the code. Each stage's detail is in its reference; read it when the stage
+comes.
 
 ```
 INTAKE → PLAN → BUILD → VALIDATE → PR → DOCK
@@ -51,28 +53,56 @@ for it, every stop comes back: every readiness gap, size and base at intake, the
 ## Precedence
 
 The project's `CLAUDE.md` and the user's memory win over Sail: PR title format, PR template, branch
-names, commit style, attribution lines, and the review bot: its trigger comment, its re-trigger
+names, commit style, attribution lines, test budgets, and the review bot: its trigger comment, its re-trigger
 comment, how to answer and resolve its threads, and the signal that it is done (a score, a reaction, an
-approval). With no review bot named, Sail skips the bot steps in Dock. Sail wins over the defaults of the skills
-it calls where it says so below (the-judge never posts; fixes from the passes after tlc-spec-lean's
-review are allowed; the user's answer at the first-push stop is the go-ahead tlc-spec-lean's rule 6
-asks for, and covers every later push to the same PR while it is a draft; for S, a product decision Sail takes on its recommendation is recorded as assumed
-instead of asked, which replaces tlc-spec-lean's rule 1 there). tlc-spec-lean's own rules
-hold everywhere else.
+approval). With no review bot named, Sail skips the bot steps in Dock. Sail wins over the-judge's
+defaults where it says so below: the-judge never posts.
 
-## Bundled skills
+## Rules
 
-`tlc-spec-lean` and `the-judge` ship with this plugin, beside this file. Resolve `<skills>` as the
-directory that holds this `SKILL.md`'s folder and read `<skills>/tlc-spec-lean/SKILL.md` and
-`<skills>/the-judge/SKILL.md` by path when their stage comes. Use these copies even when the project
-has its own: Sail was written against them, and another version may name its scripts or steps
-differently.
+These hold in every stage, even when no reference is read.
 
-| Skill | Used for |
+1. **Every product decision is the user's or an `assumed:` line, never silent.** M/L asks them at
+   the plan stop; S and XS take the recommendation and record it. A third-party behaviour the change
+   relies on is verified (a sandbox, a test, the vendor's docs or the vendor in writing) or it is a
+   stop. The user's approval goes on the plan as `**Approved**: <date> - user: "<their words>"`,
+   never one they did not give.
+2. **Rules run where the repo's tests reach.** What changes an outcome - filtering, searching,
+   sorting and counting included - lives in a layer the tests cover, and each rule has a test that
+   fails if the rule is wrong. Tests assert what the criteria say, not what the code happens to do.
+3. **One slice at a time, each committed** before the next, naming the slice and the criteria it
+   closes. An uncommitted change is not delivered. An approved plan, or for S the recorded request,
+   authorises local commits; pushes follow the stops above.
+4. **What a person or a caller reaches is used live before Validate.** A screen is opened and used;
+   each route is probed as a caller it allows and one it refuses, on the running app with its real
+   config, auth and data. Both go on the `**Walked:**` line.
+5. **Reviewers never wrote the code**: the fresh reviewer, the judge's subagent and the verifier are
+   each a new sub-agent with a fixed brief, and nothing of the author's reasoning is added to it.
+6. **The files hold the run; the chat does not survive a compaction.** `sail.md`, `plan.md` or
+   `request.md`, and `.specs/STATE.md` hold every answer, decision and run line in the turn it
+   happens. After a compaction or in a new session, re-read this file and the current stage's
+   reference, run `sail_next.py`, and reconcile with git: the commits are fact, a note is intent.
+
+## References and bundled skill
+
+Resolve `<sail-dir>` as the directory that holds this `SKILL.md`, and `<skills>` as its parent.
+
+| Path | Used for |
 | --- | --- |
-| `<skills>/tlc-spec-lean` | plan, build, the walk, the fresh reviewer (`references/review.md`), `check_commit.py` |
-| `<skills>/the-judge` | the last review pass, chat only |
+| `<sail-dir>/references/plan.md` | the M/L plan: problem, criteria, shape, doors, the break round, the template |
+| `<sail-dir>/references/build.md` | slices, tests, the walk, commits |
+| `<sail-dir>/references/review.md` | the fresh reviewer's fixed prompt and its one fix pass (M/L) |
+| `<sail-dir>/scripts/` | `sail_next.py`, `validate_plan.py`, `check_commit.py`, `selftest.py` (after editing a script) |
+| `<skills>/the-judge` | the last review pass, chat only; use this bundled copy even when the project has its own |
 | `/code-review` (built in) | correctness pass before the judge |
+
+## Decisions
+
+`.specs/STATE.md` `## Decisions` holds the choices a later change has to conform to: a convention, an
+API pattern, a change to code other modules share, a one-way door that reaches past this change.
+Write `| AD-NNN | <decision> | <rationale> | active | <date> |` when the choice is made, edit only that
+section's body, and supersede rather than rewrite (`superseded by AD-NNN`). Where the repo keeps ADRs
+or a decision log, use that instead. Every `active` entry constrains the plan.
 
 ## Habits that hold in every stage
 
@@ -104,9 +134,9 @@ decision. Cite only files you read in this session.
 request but small goes into this PR: size XS or S, in files the diff already touches, no one-way door,
 and not already owned by another open ticket. Fix it in its own commit and record
 `assumed: fixed <finding> in this PR - <size>, <files>`. Anything else is a follow-up: list it with
-its size and why it is out, and raise it in the tracker only after the user agrees. tlc-spec-lean's
-review notes count as findings here: its one fix pass leaves them alone, so fix the small ones after
-that pass is committed, with the findings of Validate steps 3-6.
+its size and why it is out, and raise it in the tracker only after the user agrees. The fresh
+reviewer's notes count as findings here: its one fix pass leaves them alone, so fix the small ones
+after that pass is committed, with the findings of Validate steps 3-6.
 
 **No is an acceptable answer.** Asked whether to do something, invited to add scope, or shown an
 approach, give your real judgment. Decline or push back when that is true; agreement is not the default.
@@ -150,7 +180,7 @@ yourself.
 | Size | When | Plan artifact | Validate |
 | --- | --- | --- | --- |
 | **XS** | config, copy, a one-liner, no new branch of behaviour | none, the goal statement is the plan | project tests for touched files + `/code-review low` |
-| **S** | roughly under 3 files, no one-way door | Sail's `request.md`, no `plan.md` (tlc-spec-lean's no-plan path) | full gate |
+| **S** | roughly under 3 files, no one-way door | `request.md`, no `plan.md` | full gate without the fresh reviewer |
 | **M/L** | anything bigger, or any one-way door, a new stored key included | full `plan.md` | full gate |
 
 Write `.specs/features/<feature>/sail.md` for every size, XS included, as soon as these are decided,
@@ -165,45 +195,33 @@ assumed: base main - CLAUDE.md names it
 ```
 
 Move the run as each stage and each Validate step starts with
-`python3 <skills>/sail/scripts/sail_next.py --stage <stage>` from the project root (for example
+`python3 <sail-dir>/scripts/sail_next.py --stage <stage>` from the project root (for example
 `--stage validate/4-judge`; add `--feature <name>` when more than one run is open). Never edit the
 `stage:` line by hand, and never silence the command's output: it rewrites the line, prints what the
 new stage owes, and refuses a stage the size does not have or a move that skips one. Move one stage
 at a time, including a conditional step such as `validate/1-shared`: enter it, then decide there
-whether it applies. Moving back for a re-round and `--stage done` to end the run are always allowed. The chat does not survive a
-compaction; `sail.md` and tlc-spec-lean's files do. On resume, run `sail_next.py` without `--stage`.
-Both forms print the goal, what the current stage owes, the stage after it, the gates, every
-`assumed:` line from `sail.md` and `request.md`, and through Validate step 2 tlc-spec-lean's own next
-step. Follow it over `check_commit.py`'s closing line, which stops at tlc-spec-lean's report while
-Sail still owes Validate 3-8 and the PR. It exits 1 on a missing field or an unknown stage, and 2
-when `--stage` cannot be applied; fix `sail.md` first.
+whether it applies. Moving back for a re-round and `--stage done` to end the run are always allowed.
+On resume, run `sail_next.py` without `--stage`. Both forms print the goal, what the current stage
+owes, the stage after it, the gates, every `assumed:` line from `sail.md` and `request.md`, and from
+build through the fresh review the walk, review or fix pass the run lines still owe. It exits 1 on a
+missing field or an unknown stage, and 2 when `--stage` cannot be applied; fix `sail.md` first.
 
 ## 1. Plan (stop for M/L)
 
-Run tlc-spec-lean's Plan phase as its references say (for S, its no-plan path), with these
-additions:
-
-- M/L: when tlc-spec-lean owes its break-the-plan round (a third-party write or a one-way door), run
-  it before the stop, so the plan you present already carries its `**Break the plan:**` line. Then
-  ask the product decisions and present the plan in the same message, each decision with its
-  recommendation, and stop for approval. The user's reply goes verbatim under the plan's
-  `## Answers`, and the `**Approved**:` line quotes their words, as tlc-spec-lean's rules 1 and 7
-  say; never fill either on your own.
-- S: tlc-spec-lean keeps no file for a change without a plan, so Sail keeps one:
-  `.specs/features/<feature>/request.md` holds the user's request verbatim, saved before anything
-  else, then each product decision as `assumed: <decision> - <recommendation and why>`, not as an
-  answer from the user, then the `**Walked:**`, `**Review:**` and `**Fix pass:**` lines in
-  tlc-spec-lean's formats. The reviewer gets the request and those decisions from this file, so it
-  sees which calls were the user's and which were yours. A third-party behaviour the change relies
-  on is verified (a sandbox, a test, the vendor's docs) or it is a stop: tlc-spec-lean never lets it
-  be assumed.
-
-- In the plan, name the data shape and its organising structure before the path.
-- When a question is a fact you could observe by running something (behaviour, output, layout), run a
-  throwaway sketch and let the result answer it. Only product or preference calls are decisions, as
-  above.
-  When the change maps another service's response to something the user sees, read what that service
-  actually returns at that moment before writing the branch.
+- **M/L**: write `plan.md` as `references/plan.md` says and run `validate_plan.py <feature>`. When
+  the plan has a third-party write or a one-way door, run the break round before the stop, so the
+  plan you present carries its `**Break the plan:**` line. Then ask the product decisions and what
+  must never happen in the same message as the plan, each with its recommendation, and stop for
+  approval. Replies go verbatim under `## Answers`; the `**Approved**:` line quotes the user's words.
+  Never fill either on your own.
+- **S**: `.specs/features/<feature>/request.md` holds the user's request verbatim, saved before
+  anything else, then each product decision as `assumed: <decision> - <recommendation and why>`, then
+  the `**Walked:**` line. Each third-party behaviour the change relies on is verified or it is a stop.
+- In both: name the data shape and its organising structure before the path. When a question is a
+  fact you could observe by running something (behaviour, output, layout), run a throwaway sketch and
+  let the result answer it; only product or preference calls are decisions. When the change maps
+  another service's response to something the user sees, read what that service actually returns at
+  that moment before writing the branch.
 - Propose the trimmed test list with the plan, before writing any test: one test may settle several
   criteria that share a setup.
 
@@ -211,15 +229,13 @@ XS skips this phase.
 
 ## 2. Build
 
-Run tlc-spec-lean's Build phase, committing each slice without asking (its rule 6: an approved plan,
-or for S the recorded request, authorises local commits). Before each commit, strip comments that
-restate the code: keep only a non-obvious why.
+Build as `references/build.md` says, committing each slice without asking (rule 3), with
+`check_commit.py` before each commit when the repo uses Conventional Commits. Before each commit,
+strip comments that restate the code: keep only a non-obvious why.
 
-The build is not done until the change has run live: each screen used and each route the change adds
-or changes probed as an allowed and a refused caller, on the `**Walked:**` line (tlc-spec-lean's rule
-8 and `references/build.md`). Start the app the way the project's `CLAUDE.md` says; if it cannot start,
-hand the user the steps and the exact requests and say so on the line. `check_commit.py` names what the
-feature still owes after each commit.
+The build is not done until the change has run live (rule 4) and the `**Walked:**` line says what
+came back. Start the app the way the project's `CLAUDE.md` says; if it cannot start, hand the user
+the steps and the exact requests and say so on the line.
 
 ## 3. Validate
 
@@ -240,10 +256,10 @@ backstop.
 1. If the diff changes something many callers share (an error handler, a serializer, middleware, a
    response shape), search the whole test suite for what callers observe (an error code, a field name,
    a message) and run every file that matches. The plan's tests cover only what the plan named.
-2. tlc-spec-lean's Review, exactly as `references/review.md` says: `**Walked:**` written, the
-   `**Review:**` line, then a fresh sub-agent with its fixed prompt. Add nothing to that prompt, not the
-   goal and not your notes; its independence is the point. Then its one fix pass and the `**Fix pass:**`
-   line, and its commit.
+2. M/L only: the fresh review, exactly as `references/review.md` says: the `**Review:**` line, then
+   a fresh sub-agent with its fixed prompt. Add nothing to that prompt, not the goal and not your
+   notes; its independence is the point. Then its one fix pass, the `**Fix pass:**` line, and its
+   commit. S has no fresh reviewer: the judge's brief carries `request.md` as the spec instead (step 4).
 3. `/code-review medium <branch>`, no `--comment`, no `--fix`. Use `high` only for money, auth,
    migrations or data. The tree is clean by now, so its default target, the current diff, may be
    empty: name the branch, and check that the files it reviewed match
@@ -255,7 +271,8 @@ backstop.
    calls with `git diff <base>...HEAD` and treat it as round 1; in Step 1 run the bypass scan as
    `git diff <base>...HEAD | python3 <skills>/the-judge/scripts/scan_bypasses.py` (the path is
    relative to the-judge's folder, not the project); write no `findings.json`; skip the Gate and Post
-   steps. Show the returned findings in the chat. They never go on any PR, not even later; it is the
+   steps. For S, the brief also names `.specs/features/<feature>/request.md` as the spec: check each
+   sentence of the request and each `assumed:` decision against the diff. Show the returned findings in the chat. They never go on any PR, not even later; it is the
    user's private check. Without subagents, run it in the main thread with the same overrides.
 5. One `ship:verifier` subagent at the same `HEAD`. Its brief is this template
    and nothing else: no summary of the build, no judge reasoning, no hint of where to look.
@@ -272,20 +289,21 @@ backstop.
 7. If a fix in steps 3-6 changed behaviour, run the project's tests for the touched files and walk or
    probe again what it touched, adding to `**Walked:**`, then one more verifier round scoped to the new
    commits. Two rounds at most, unless a remaining gap can reach a user; a surviving mutant on a path no
-   user reaches is a note, not a failure. tlc-spec-lean's review is not sent again.
-8. The repo's own test, build and lint commands pass at `HEAD`, and the last `check_commit.py` names
-   only the report for the feature. A red command goes right after the goal in the final report,
-   before anything else.
+   user reaches is a note, not a failure. The fresh review is not sent again.
+8. The repo's own test, build and lint commands pass at `HEAD`, and the tree is clean. A red command
+   goes right after the goal in the final report, before anything else.
 
 If the project defines a security gate skill, run it after step 8 when the change is security work or
 the project's rules say the change needs it (for example a new entry point, sign-in, tokens or
 permissions); its NO-GO stops the PR.
 
-**Gate checklist.** Keep one line per gate in `sail.md` as `gate: <name> - <ran|skipped|red> - <result
-or why skipped>`, written when the gate finishes: for M/L the plan-break round, then tests for touched files, walk, shared-output tests,
-fresh reviewer, code-review, judge, verifier, the repo's commands, and the security gate. XS lists the
-gates it runs. The push question and the final report show this list as it is in the file, so whether
-a gate ran is never left to memory.
+**Gate checklist.** Keep one line per gate in `sail.md` as `gate: <name> - <ran|skipped|red> - found
+<n> - <result or why skipped>`, written when the gate finishes: for M/L the plan-break round, then
+tests for touched files, walk, shared-output tests, fresh reviewer (M/L), code-review, judge,
+verifier, the repo's commands, and the security gate. XS lists the gates it runs. `found` counts what
+that gate turned up that led to a change - a fix, a criterion, a question - not notes or refuted
+claims, so later runs show which gates earn their cost. The push question and the final report show
+this list as it is in the file, so whether a gate ran is never left to memory.
 
 ## 4. PR (stop before the first push)
 
@@ -344,7 +362,7 @@ Give it when the draft PR opens, and again, shorter, at the Dock stop.
 
 Open with the goal, then any `red` gate, then the decisions you made for the user: each `assumed:`
 line `sail_next.py` lists from `sail.md` and `request.md`, one line each, then the rest of the gate checklist. Then: what changed, the size and why, what ran live (walked,
-probed, or handed to the user), the reviewer's verdict and what its fix pass changed, the judge and
+probed, or handed to the user), for M/L the fresh reviewer's verdict and what its fix pass changed, the judge and
 verifier verdicts (what was fixed, what was refuted), the principles that changed a decision, open
 decisions, follow-ups with their size, and the PR link. In the Dock report: the review comments and
 how each was answered, the checks, and what is left before "ready". Every claim labelled.

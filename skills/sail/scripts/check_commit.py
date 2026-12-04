@@ -2,7 +2,7 @@
 r"""
 check_commit.py - deterministic commit message check, and what the build still owes.
 
-Build says: follow the repo's commit convention, Conventional Commits 1.0.0 where it has none, and
+build.md says: follow the repo's commit convention, Conventional Commits 1.0.0 where it has none, and
 no agent trailer. A model holds that rule at high effort and drops it at lower effort, so this makes
 it checkable instead of remembered. Pure standard library, zero dependencies, agent-agnostic.
 
@@ -10,11 +10,11 @@ The message comes from (in priority order) --message, a positional file path, or
 file-path form matches how git passes the message file to a `commit-msg` hook, so this doubles as a
 git-level guard that does not depend on any agent:
 
-    printf '#!/bin/sh\nexec python3 "<skill-dir>/scripts/check_commit.py" "$1"\n' > .git/hooks/commit-msg && chmod +x .git/hooks/commit-msg
+    printf '#!/bin/sh\nexec python3 "<sail-dir>/scripts/check_commit.py" "$1"\n' > .git/hooks/commit-msg && chmod +x .git/hooks/commit-msg
 
 In PowerShell, which has no printf or chmod, Git for Windows runs the same file with its own shell:
 
-    Set-Content .git/hooks/commit-msg -NoNewline -Encoding ascii -Value "#!/bin/sh`nexec python `"<skill-dir>/scripts/check_commit.py`" `"`$1`"`n"
+    Set-Content .git/hooks/commit-msg -NoNewline -Encoding ascii -Value "#!/bin/sh`nexec python `"<sail-dir>/scripts/check_commit.py`" `"`$1`"`n"
 
 What it checks:
   ERROR  - header does not match  type(scope)!: description
@@ -24,19 +24,14 @@ What it checks:
   ERROR  - an agent trailer (Co-Authored-By, Made-with); --allow-trailers when the repo asks for one
   WARN   - header longer than 72 characters
 
-After a passing message it prints what the run still owes, because a command's output reaches the
-agent after a compaction, where a rule it read hours earlier may not:
-  - untracked files outside .specs/ - not in any commit; the build ends with a clean tree (rule 4),
-    so commit them, delete them, or ignore them. Browser and test tools leave output behind.
-  - per feature with an approved plan.md, the next step its lines show: send the review, wait for it, make the one fix pass,
-    or report. The `**Fix pass:**` line, not a later commit, says the fix pass happened, so a
-    review that needs no change closes too. A plan with a screen or a `## Surface` route owes the
-    live walk first: the review is not sent until the `**Walked:**` line records it.
+After a passing message it lists untracked files outside .specs/ - in no commit; the build ends
+with a clean tree, and browser and test tools leave output behind - then points at sail_next.py,
+which says what the run owes next.
 
 Usage:
-  python3 <skill-dir>/scripts/check_commit.py --message "feat(auth): add email validation" [--root DIR]
-  python3 <skill-dir>/scripts/check_commit.py <msgfile>
-  echo "fix(cart): prevent negative quantity" | python3 <skill-dir>/scripts/check_commit.py
+  python3 <sail-dir>/scripts/check_commit.py --message "feat(auth): add email validation" [--root DIR]
+  python3 <sail-dir>/scripts/check_commit.py <msgfile>
+  echo "fix(cart): prevent negative quantity" | python3 <sail-dir>/scripts/check_commit.py
 
 Exit codes: 0 pass, 1 violation, 2 usage error.
 """
@@ -47,14 +42,10 @@ import re
 import subprocess
 import sys
 
-from lean_config import plan_has_screen, plan_owes_walk, plan_routes, walked
 
 TYPES = ["feat", "fix", "refactor", "docs", "test", "style", "perf", "build", "ci", "chore"]
 HEADER_RE = re.compile(r"^(?P<type>\w+)(?:\((?P<scope>[^)]+)\))?(?P<bang>!)?: (?P<desc>.+)$")
 TRAILER_RE = re.compile(r"^\s*(co-authored-by|made-with)\s*:", re.IGNORECASE | re.MULTILINE)
-APPROVED_RE = re.compile(r"^\**\s*Approved\s*\**\s*:\s*\**\s*\d{4}-\d{2}-\d{2}\b", re.IGNORECASE)
-REVIEW_SENT_RE = re.compile(r"^\**\s*Review\s*:?\s*\**\s*:?\s*sent at\s+`?([0-9a-f]{4,40})`?", re.IGNORECASE)
-FIX_DONE_RE = re.compile(r"^\**\s*Fix pass\s*:?\s*\**\s*:?\s*done\b", re.IGNORECASE)
 
 
 def read_message(args):
@@ -124,61 +115,6 @@ def untracked(root):
     return [p for p in paths if not (p == ".specs/" or p.startswith(".specs/"))]
 
 
-def plan_lines(path):
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return [ln.strip() for ln in f]
-
-
-def next_steps(root):
-    """(feature, what follows) for each feature whose run has started and is not reported yet.
-
-    The run's lines live in plan.md once it is approved. A plan.md not yet approved owes no build step;
-    a change that skipped the plan has no lines to read.
-    """
-    base = os.path.join(root, ".specs", "features")
-    if not os.path.isdir(base):
-        return []
-    out = []
-    for name in sorted(os.listdir(base)):
-        plan = os.path.join(base, name, "plan.md")
-        if not os.path.isfile(plan):
-            continue
-        lines, where = plan_lines(plan), "plan.md"
-        if not any(APPROVED_RE.match(s) for s in lines):
-            continue
-        sent = next((REVIEW_SENT_RE.match(s) for s in lines if REVIEW_SENT_RE.match(s)), None)
-        fixed = any(FIX_DONE_RE.match(s) for s in lines)
-        reviewed = os.path.isfile(os.path.join(base, name, "review.md"))
-        unwalked = where == "plan.md" and plan_owes_walk(lines) and not walked(lines)
-        if sent and unwalked:
-            out.append((name, f"the review was sent at {sent.group(1)} with no `**Walked:**` line in plan.md: "
-                              "walk each screen and probe each Surface route on the running app, write the "
-                              "line, and say in the report that the walk came after the review"))
-        if not sent and unwalked:
-            routes = plan_routes(lines)
-            todo = (["use each screen as the user would"] if plan_has_screen(lines) else []) + (
-                [f"probe {', '.join(f'`{r}`' for r in routes)} as a caller it allows and one it refuses"]
-                if routes else [])
-            out.append((name, f"before the review, run the app as the project's docs start it, "
-                              f"{' and '.join(todo)}, and write the `**Walked:**` line in plan.md with what "
-                              "you did and what came back (references/build.md)"))
-        elif not sent:
-            out.append((name, "after its last build commit, send the review (references/review.md): "
-                              "the build is not done until a fresh sub-agent has reviewed it and the "
-                              "one fix pass is committed"))
-        elif not reviewed:
-            out.append((name, f"the review was sent at {sent.group(1)}; wait for it, then make the one "
-                              "fix pass"))
-        elif not fixed:
-            out.append((name, f"this is the one fix pass after review.md: write `**Fix pass:** done - "
-                              f"<what it changed, or no changes needed>` in {where}, commit, leave the "
-                              "tree clean, then report - there is no second review"))
-        else:
-            out.append((name, "the fix pass is recorded; what remains is the report - a further change "
-                              "is outside the one pass, so name it there"))
-    return out
-
-
 def main(argv=None):
     p = argparse.ArgumentParser(prog="check_commit.py", description="Validate a commit message.")
     p.add_argument("msgfile", nargs="?", default=None,
@@ -209,8 +145,7 @@ def main(argv=None):
         shown = ", ".join(loose[:8]) + (f" and {len(loose) - 8} more" if len(loose) > 8 else "")
         print(f"\nUntracked, in no commit: {shown}. The build ends with a clean tree: commit what belongs "
               "to the work, delete what a tool left behind (browser snapshots, test output), or ignore it.")
-    for name, step in next_steps(args.root):
-        print(f"\n`{name}`: {step}.")
+    print("\nNext: `sail_next.py` says what the run owes.")
     return 0
 
 

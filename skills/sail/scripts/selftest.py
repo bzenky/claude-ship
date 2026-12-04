@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-selftest.py - checks sail_next.py against throwaway runs: the report, the `assumed:` list from both
-files, and every rule `--stage` enforces. Each case runs the real script in a temp project root.
+selftest.py - checks Sail's scripts against throwaway runs: sail_next.py's report, the `assumed:`
+list from both files, every rule `--stage` enforces and the walk/review/fix-pass steps it prints;
+validate_plan.py on a good and a broken plan; check_commit.py on good and bad messages. Each case
+runs the real script in a temp project root.
 
 Usage:
   python3 <sail-dir>/scripts/selftest.py
@@ -14,13 +16,14 @@ import subprocess
 import sys
 import tempfile
 
-SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sail_next.py")
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(HERE, "sail_next.py")
 
 GOAL = "goal: `todo list --pending` shows open items only"
 S_RUN = f"""{GOAL}
 size: S
 base: main
-stage: validate/2-review
+stage: validate/1-shared
 assumed: size S - two files
 assumed: base main - CLAUDE.md names it
 assumed: feature folder list-filter - no ticket
@@ -53,9 +56,9 @@ def project(runs):
     return root
 
 
-def run(root, *args):
+def run(root, *args, script=SCRIPT):
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-    p = subprocess.run([sys.executable, SCRIPT, "--root", root, *args],
+    p = subprocess.run([sys.executable, script, "--root", root, *args],
                        capture_output=True, text=True, env=env)
     return p.returncode, p.stdout + p.stderr
 
@@ -75,7 +78,7 @@ def case_report_lists_both_files():
     assert "7 assumed" in out, out
     assert out.count("assumed (sail.md):") == 3, out
     assert out.count("assumed (request.md):") == 4, out
-    assert "stage validate/2-review:" in out and "then: validate/3-code-review" in out, out
+    assert "stage validate/1-shared:" in out and "then: validate/3-code-review" in out, out
 
 
 def case_next_stage_moves_and_prints_what_it_owes():
@@ -88,9 +91,9 @@ def case_next_stage_moves_and_prints_what_it_owes():
 
 def case_same_stage_is_accepted():
     root = s_project()
-    code, out = run(root, "--stage", "validate/2-review")
+    code, out = run(root, "--stage", "validate/1-shared")
     assert code == 0, out
-    assert stage_of(root, "list-filter") == "validate/2-review"
+    assert stage_of(root, "list-filter") == "validate/1-shared"
 
 
 def case_skip_is_refused_and_file_kept():
@@ -98,7 +101,7 @@ def case_skip_is_refused_and_file_kept():
     code, out = run(root, "--stage", "validate/4-judge")
     assert code == 2, out
     assert "skips validate/3-code-review" in out and "move to `validate/3-code-review` first" in out, out
-    assert stage_of(root, "list-filter") == "validate/2-review"
+    assert stage_of(root, "list-filter") == "validate/1-shared"
 
 
 def case_guessed_name_is_refused_with_the_real_names():
@@ -106,7 +109,7 @@ def case_guessed_name_is_refused_with_the_real_names():
     code, out = run(root, "--stage", "validate/7-reverify")
     assert code == 2, out
     assert "validate/7-reround" in out, out
-    assert stage_of(root, "list-filter") == "validate/2-review"
+    assert stage_of(root, "list-filter") == "validate/1-shared"
 
 
 def case_back_for_a_reround_is_accepted():
@@ -140,12 +143,12 @@ def case_two_open_runs_need_feature():
     assert code == 2 and "open: a, b" in out, out
     code, out = run(root, "--stage", "validate/3-code-review", "--feature", "b")
     assert code == 0, out
-    assert stage_of(root, "a") == "validate/2-review"
+    assert stage_of(root, "a") == "validate/1-shared"
     assert stage_of(root, "b") == "validate/3-code-review"
 
 
 def case_a_finished_run_is_not_open():
-    root = project({"old": {"sail.md": S_RUN.replace("validate/2-review", "done")},
+    root = project({"old": {"sail.md": S_RUN.replace("validate/1-shared", "done")},
                     "new": {"sail.md": S_RUN, "request.md": S_REQUEST}})
     code, out = run(root, "--stage", "validate/3-code-review")
     assert code == 0, out
@@ -170,18 +173,151 @@ def case_missing_goal_fails_the_read():
 
 
 def case_unknown_stage_in_file_fails_the_read():
-    root = project({"x": {"sail.md": S_RUN.replace("validate/2-review", "validate/8-repo")}})
+    root = project({"x": {"sail.md": S_RUN.replace("validate/1-shared", "validate/8-repo")}})
     code, out = run(root)
     assert code == 1 and "stage `validate/8-repo` is not a S stage" in out, out
 
 
 def case_missing_stage_line_starts_at_intake():
-    root = project({"x": {"sail.md": S_RUN.replace("stage: validate/2-review\n", "")}})
+    root = project({"x": {"sail.md": S_RUN.replace("stage: validate/1-shared\n", "")}})
     code, out = run(root, "--stage", "plan", "--feature", "x")
     assert code == 2 and "move to `intake` first" in out, out
     code, out = run(root, "--stage", "intake", "--feature", "x")
     assert code == 0, out
     assert stage_of(root, "x") == "intake"
+
+
+M_RUN = f"""{GOAL}
+size: M
+base: main
+stage: build
+"""
+PLAN = """# List filter
+
+**Approved**: 2026-12-04 - user: "ok, go"
+**Break the plan:** not owed - no third-party write, no door
+**Walked:** <each screen used>
+**Review:** <sent at>
+**Fix pass:** <done>
+
+## Problem
+
+Users scroll past done items to find open ones.
+
+Open items are one command away.
+
+## Shape
+
+Reuses `Store.items`; the filter runs in `cli.py`, which the CLI tests reach.
+
+1. `todo list --pending` -> `cli.py` (exists) - filters, prints
+
+## Surface
+
+| Route | In | Out | Status | Who |
+| --- | --- | --- | --- | --- |
+| `GET /items` | `status` | items | `200`, `401` | a signed-in user; others get 401 |
+
+## Landing
+
+None - nothing stored changes
+
+## Criteria
+
+### S1: list open items
+
+1. WHEN the user runs `todo list --pending` THEN the CLI SHALL print only items whose status is open
+
+## Out of scope
+
+| Excluded | Why | Tested against |
+| --- | --- | --- |
+| sorting | not asked | criterion 1, read literally |
+
+## Answers
+
+- Q1 flags exclusive: "yes" - criterion 1
+
+**Open questions:** none
+
+## Sources
+
+- request - what it settles
+"""
+
+
+def m_project(plan=PLAN):
+    return project({"list-filter": {"sail.md": M_RUN, "plan.md": plan}})
+
+
+def case_s_has_no_fresh_review_stage():
+    root = s_project()
+    code, out = run(root, "--stage", "validate/2-review")
+    assert code == 2 and "is not a S stage" in out, out
+
+
+def case_m_build_owes_the_walk_with_its_routes():
+    code, out = run(m_project())
+    assert code == 0, out
+    assert "next: run the app" in out and "probe `/items`" in out, out
+
+
+def case_m_walked_then_owes_the_review():
+    plan = PLAN.replace("**Walked:** <each screen used>", "**Walked:** GET /items as alice 200, as anon 401")
+    code, out = run(m_project(plan))
+    assert "send the fresh review" in out, out
+
+
+def case_m_review_sent_then_fix_pass_closes():
+    plan = PLAN.replace("**Walked:** <each screen used>", "**Walked:** probed").replace(
+        "**Review:** <sent at>", "**Review:** sent at abc1234")
+    code, out = run(m_project(plan))
+    assert "sent at abc1234; wait for it" in out, out
+    code, out = run(m_project(plan.replace("**Fix pass:** <done>", "**Fix pass:** done - no changes needed")))
+    assert "move to `validate/3-code-review`" in out, out
+
+
+def case_m_unapproved_plan_stops():
+    code, out = run(m_project(PLAN.replace('**Approved**: 2026-12-04 - user: "ok, go"', "**Approved**: <date>")))
+    assert "present it and stop" in out, out
+
+
+def validate(plan):
+    root = m_project(plan)
+    return run(root, "list-filter", script=os.path.join(HERE, "validate_plan.py"))
+
+
+def case_validate_passes_a_good_plan():
+    code, out = validate(PLAN)
+    assert code == 0 and "validate_plan: OK" in out, out
+
+
+def case_validate_catches_what_makes_a_plan_lie():
+    broken = (PLAN.replace("SHALL print", "prints")
+                  .replace("`200`, `401`", "`200`")
+                  .replace("criterion 1, read literally", "")
+                  .replace("**Open questions:** none", "**Open questions:** Q2 colours?")
+                  .replace("None - nothing stored changes",
+                           "| One-way door | Literal shape | Alternative rejected |\n| --- | --- | --- |\n| new column | `done_at` | |")
+                  .replace("**Break the plan:** not owed - no third-party write, no door", "**Break the plan:** <round>"))
+    code, out = validate(broken)
+    assert code == 1, out
+    for needle in ("criterion 1 has no SHALL", "a caller who may not", "names no criterion it was tested against",
+                   "Open questions", "literal shape and the alternative", "run the break round"):
+        assert needle in out, (needle, out)
+
+
+def commit(msg):
+    return run(tempfile.mkdtemp(), "--message", msg, script=os.path.join(HERE, "check_commit.py"))
+
+
+def case_check_commit_accepts_and_rejects():
+    code, out = commit("feat(cli): add a pending filter (S1, criterion 1)")
+    assert code == 0 and "sail_next.py" in out, out
+    for bad, needle in (("Add filter", "does not match"), ("feat: Add filter", "lowercase"),
+                        ("feat: add filter\n\nCo-Authored-By: x", "agent trailer")):
+        code, out = commit(bad)
+        assert code == 1 and needle in out, (bad, out)
 
 
 def main():

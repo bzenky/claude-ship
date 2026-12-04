@@ -1,7 +1,7 @@
 {
   "name": "ship",
-  "version": "0.10.0",
-  "description": "Delivery workflow: /ship:sail takes a ticket or a request from intake to a draft PR over tlc-spec-lean and the-judge.",
+  "version": "0.11.0",
+  "description": "Delivery workflow: /ship:sail takes a ticket or a request from intake to a draft PR: an approved plan, slice-by-slice build with a live walk, and independent review passes.",
   "author": {
     "name": "bzenky"
   },

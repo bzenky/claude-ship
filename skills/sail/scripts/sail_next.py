@@ -3,10 +3,9 @@
 sail_next.py - what a Sail run still owes, read from each feature's sail.md; with --stage, it also
 moves the run to a stage, so every stage change prints what the new stage owes.
 
-check_commit.py tracks tlc-spec-lean's stages and stops at "the report remains" once the fix pass
-is recorded, while Sail still owes Validate steps 3-8, the PR and Dock. This reads Sail's own state, so
-after a compaction one command says where the run is, instead of a rule read hours earlier.
-Through Validate step 2 it also prints check_commit's next step for the feature.
+After a compaction one command says where the run is, instead of a rule read hours earlier. From
+build through the fresh review it also reads the run lines in plan.md (M/L) or request.md (S) and
+prints the walk, review or fix pass still owed.
 
 sail.md holds one `key: value` per line (a leading `- ` is fine):
 
@@ -15,11 +14,11 @@ sail.md holds one `key: value` per line (a leading `- ` is fine):
     base: <base branch>
     stage: <one of the stages below for that size>
     assumed: <decision> - <why>        (any number)
-    gate: <name> - <ran|skipped|red> - <result or why>   (any number)
+    gate: <name> - <ran|skipped|red> - found <n> - <result or why>   (any number)
     pr: <url>                          (once the draft PR is open)
 
-An S change keeps its product decisions as `assumed:` lines in request.md, where tlc-spec-lean's
-reviewer reads them; the report counts and lists the `assumed:` lines of both files.
+An S change keeps its product decisions as `assumed:` lines in request.md, where the judge reads
+them; the report counts and lists the `assumed:` lines of both files.
 
 Usage:
   python3 <sail-dir>/scripts/sail_next.py [--root DIR]
@@ -39,18 +38,16 @@ import os
 import re
 import sys
 
-LEAN_SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tlc-spec-lean", "scripts")
-sys.path.insert(0, os.path.normpath(LEAN_SCRIPTS))
-from check_commit import FIX_DONE_RE, REVIEW_SENT_RE, next_steps, plan_lines  # noqa: E402
-from lean_config import walked  # noqa: E402
+from specs import APPROVED_RE, FIX_DONE_RE, REVIEW_SENT_RE, owes_walk, read_lines, routes, walked, has_screen
 
-FULL = [
-    ("intake", "ticket key and title, readiness gaps, goal, size and base stated in the first message; goal, size and base written here"),
-    ("plan", "tlc-spec-lean's Plan; M/L stops for approval, S records `assumed:` lines in request.md"),
-    ("build", "tlc-spec-lean's Build, each slice committed, the `**Walked:**` line written"),
+INTAKE = ("intake", "ticket key and title, readiness gaps, goal, size and base stated in the first message; goal, size and base written here")
+ML = [
+    INTAKE,
+    ("plan", "references/plan.md: plan.md, the break round when owed, then stop for approval"),
+    ("build", "references/build.md: slice by slice, each committed, the `**Walked:**` line written"),
     ("validate/0-rebase", "rebase onto the base, update deps and schema, re-walk what the rebase touched"),
     ("validate/1-shared", "if shared code changed, run every test file that observes its output"),
-    ("validate/2-review", "tlc-spec-lean's fresh reviewer, then its one fix pass"),
+    ("validate/2-review", "references/review.md: the fresh reviewer, then its one fix pass"),
     ("validate/3-code-review", "`/code-review medium <branch>` (high for money, auth, migrations, data)"),
     ("validate/4-judge", "the-judge over `git diff <base>...HEAD`, chat only"),
     ("validate/5-verifier", "one ship:verifier subagent with the brief template"),
@@ -61,23 +58,28 @@ FULL = [
     ("dock", "answer review comments and failing checks, push to the draft, stop at \"mark it ready?\""),
     ("done", ""),
 ]
+S = [
+    INTAKE,
+    ("plan", "request.md: the request verbatim, then each product decision as an `assumed:` line"),
+    ("build", "references/build.md: slice by slice, each committed, the `**Walked:**` line in request.md"),
+] + [st for st in ML if st[0].startswith("validate/") and st[0] != "validate/2-review"] + ML[-3:]
 XS = [
-    ("intake", "ticket key and title, readiness gaps, goal, size and base stated in the first message; goal, size and base written here"),
+    INTAKE,
     ("build", "the change, committed"),
     ("validate/xs", "tests for touched files, `/code-review low`, one look at the screen or route"),
     ("pr", "stop before the first push with the gate checklist and the `assumed:` list, then the draft PR and `pr:`"),
     ("dock", "answer review comments and failing checks, push to the draft, stop at \"mark it ready?\""),
     ("done", ""),
 ]
-STAGES = {"XS": XS, "S": FULL, "M": FULL, "L": FULL}
-LEAN_STAGES = {"plan", "build", "validate/0-rebase", "validate/1-shared", "validate/2-review"}
+STAGES = {"XS": XS, "S": S, "M": ML, "L": ML}
+SPEC_STAGES = {"build", "validate/0-rebase", "validate/1-shared", "validate/2-review"}
 FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|gate|pr)\s*:\s*(.*)$", re.IGNORECASE)
 STAGE_LINE_RE = re.compile(r"^(?:-\s+)?stage\s*:.*$", re.IGNORECASE | re.MULTILINE)
 
 
 def read_sail(path):
     fields, assumed, gates = {}, [], []
-    for line in plan_lines(path):
+    for line in read_lines(path):
         m = FIELD_RE.match(line)
         if not m:
             continue
@@ -95,42 +97,46 @@ def request_assumed(feature_dir):
     path = os.path.join(feature_dir, "request.md")
     if not os.path.isfile(path):
         return []
-    return [m.group(2).strip() for m in map(FIELD_RE.match, plan_lines(path))
+    return [m.group(2).strip() for m in map(FIELD_RE.match, read_lines(path))
             if m and m.group(1).lower() == "assumed"]
 
 
-def request_next(feature_dir):
-    """S keeps its run lines in Sail's request.md, which tlc-spec-lean's check_commit no longer reads."""
-    path = os.path.join(feature_dir, "request.md")
+def spec_next(feature_dir, size):
+    """The walk, review or fix pass the run lines still owe, or None when they owe nothing."""
+    if size == "S":
+        path = os.path.join(feature_dir, "request.md")
+        if not os.path.isfile(path):
+            return "no request.md: save the user's request in it verbatim, then the `assumed:` decisions"
+        if not walked(read_lines(path)):
+            return ("after the last build commit, walk each screen and probe each entry point the change adds "
+                    "or changes, and write `**Walked:**` in request.md")
+        return None
+    path = os.path.join(feature_dir, "plan.md")
     if not os.path.isfile(path):
-        return "no request.md: save the user's request in it verbatim, then the `assumed:` decisions"
-    lines = plan_lines(path)
+        return "no plan.md: write it (references/plan.md)"
+    lines = read_lines(path)
+    if not any(APPROVED_RE.match(s) for s in lines):
+        return 'plan.md has no `**Approved**: <date> - user: "<their words>"` line: present it and stop'
+    if owes_walk(lines) and not walked(lines):
+        todo = (["use each screen as the user would"] if has_screen(lines) else []) + (
+            [f"probe {', '.join(f'`{r}`' for r in routes(lines))} as a caller it allows and one it refuses"]
+            if routes(lines) else [])
+        return (f"run the app as the project's docs start it, {' and '.join(todo)}, and write "
+                "`**Walked:**` in plan.md with what you did and what came back")
     sent = next((m for m in map(REVIEW_SENT_RE.match, lines) if m), None)
     if any(FIX_DONE_RE.match(s) for s in lines):
-        return None
+        return "the fix pass is recorded: move to `validate/3-code-review`"
     if not sent:
-        if not walked(lines):
-            return ("after the last build commit, walk each screen and probe each route the change adds "
-                    "or changes, and write `**Walked:**` in request.md, then send the review")
-        return "send the review (references/review.md), with request.md as the spec"
+        return "at validate/2-review, send the fresh review (references/review.md)"
     if not os.path.isfile(os.path.join(feature_dir, "review.md")):
         return f"the review was sent at {sent.group(1)}; wait for it, then make the one fix pass"
-    return "make the one fix pass, write `**Fix pass:** done - <what it changed>` in request.md, commit"
-
-
-def lean_closed(feature_dir):
-    for name in ("plan.md", "request.md"):
-        path = os.path.join(feature_dir, name)
-        if os.path.isfile(path) and any(FIX_DONE_RE.match(s) for s in plan_lines(path)):
-            return True
-    return False
+    return "make the one fix pass, write `**Fix pass:** done - <what it changed>` in plan.md, commit"
 
 
 def report(root):
     base = os.path.join(root, ".specs", "features")
     if not os.path.isdir(base):
         return [], []
-    lean = dict(next_steps(root))
     lines, errors = [], []
     for feature in sorted(os.listdir(base)):
         path = os.path.join(base, feature, "sail.md")
@@ -163,16 +169,10 @@ def report(root):
             out.append(f"  pr: {fields['pr']}")
         out += [f"  gate: {g}" for g in gates]
         out += [f"  assumed ({src}): {a}" for a, src in decisions]
-        if size != "XS" and stage in LEAN_STAGES:
-            if stage == "validate/2-review" and lean_closed(os.path.join(base, feature)):
-                out.append("  tlc-spec-lean's fix pass is recorded: run `sail_next.py --stage validate/3-code-review`; "
-                           "Sail still owes Validate 3-8, the PR and Dock")
-            elif size == "S" and stage != "plan":
-                step = request_next(os.path.join(base, feature))
-                if step:
-                    out.append(f"  tlc-spec-lean: {step}")
-            elif feature in lean:
-                out.append(f"  tlc-spec-lean: {lean[feature]}")
+        if size != "XS" and stage in SPEC_STAGES:
+            step = spec_next(os.path.join(base, feature), size)
+            if step:
+                out.append(f"  next: {step}")
         lines.append("\n".join(out))
     return lines, errors
 

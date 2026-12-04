@@ -1,6 +1,6 @@
 ---
 name: verifier
-description: Independent verifier for a /ship:sail run. Refutes the-judge's findings with evidence and mutations, then hunts the diff for missed blockers. Spawned by sail at validate time, after tlc-spec-lean's own reviewer; never the author of the code it verifies.
+description: Independent verifier for a /ship:sail run. Refutes the-judge's findings with evidence and mutations, then hunts the diff for missed blockers. Spawned by sail at validate time, after the judge; never the author of the code it verifies.
 ---
 
 # Sail verifier

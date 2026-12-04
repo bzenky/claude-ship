@@ -5,8 +5,10 @@
 A Claude Code plugin that takes one change, from a ticket or a plain request, to a draft pull request ready to mark ready, with
 stops where a human has to decide and an independent check before anything is called done.
 
-> **An experiment.** `ship` is my test of merging two skills I already rely on, tlc-spec-lean
-> (plan, build, a fresh reviewer) and the-judge (evidence-first review), into one flow, guided by principles
+> **An experiment.** `ship` started as my test of merging two skills I already rely on, tlc-spec-lean
+> (plan, build, a fresh reviewer) and the-judge (evidence-first review), into one flow. Since 0.11.0
+> sail owns the plan, build and review stages, adapted from tlc-spec-lean after an audit of what held
+> up in real runs. It is guided by principles
 > borrowed from pstack's poteto-mode (goal first, lean code, prove it works, evidence-labelled
 > replies). I think they connect well and fit how I work day to day. It is shaped by that work, not
 > meant as a general tool, and it changes as I learn what holds up. Credit goes to their authors;
@@ -23,7 +25,6 @@ INTAKE → PLAN → BUILD → VALIDATE → PR → DOCK
 | Component | Invoke | What it does |
 | --- | --- | --- |
 | `sail` skill | `/ship:sail` | Runs the whole flow for one change |
-| `tlc-spec-lean` skill (bundled) | `/ship:tlc-spec-lean` | Plan (with a fresh sub-agent that breaks risky plans before you see them), build, the live walk and the fresh reviewer that `sail` runs |
 | `the-judge` skill (bundled) | `/ship:the-judge` | Evidence-first code review that `sail` runs as its last review pass |
 | `verifier` agent | spawned by `sail` | Tries to refute the-judge's findings with evidence and mutations, then hunts the diff for missed blockers |
 
@@ -40,7 +41,7 @@ for the full ceremony:
 | Size | When | Plan | Validate |
 | --- | --- | --- | --- |
 | XS | config, copy, a one-liner | the goal statement | project tests for touched files + `/code-review low` |
-| S | roughly under 3 files, no hard-to-reverse decision | the request and its assumed decisions in `request.md`, no plan | full gate |
+| S | roughly under 3 files, no hard-to-reverse decision | the request and its assumed decisions in `request.md`, no plan | full gate without the fresh reviewer |
 | M/L | anything bigger, or any one-way door: a migration, a public API, or a stored shape (a new optional key included) | full plan with criteria | full gate |
 
 **Few stops.** `sail` takes its own recommendations and keeps going. It stops for you at plan
@@ -58,14 +59,15 @@ the request, a ticket that isn't ready, a command that was red before the change
    used, and each added or changed route probed against the local app as an allowed and a refused
    caller, on the `**Walked:**` line.
 1. Tests that observe shared output run when the diff changes something many callers share.
-2. tlc-spec-lean's review: a fresh sub-agent with its fixed prompt, then one fix pass.
+2. M/L: a fresh sub-agent reviews the build against the request and the user's answers, then one fix pass.
 3. `/code-review medium` for correctness bugs (`high` for money, auth, migrations, data).
 4. `the-judge` over the local branch, results in chat only, never posted.
 5. One `ship:verifier` subagent refutes the judge's findings and hunts for missed blockers.
 6. Fixes, then at most one more scoped verifier round; the repo's test, build and lint commands pass.
 
-Each gate's result goes on a `gate:` line in `sail.md`, and the push question and final report show
-that list, so whether a gate ran is never left to memory.
+Each gate's result goes on a `gate:` line in `sail.md` with how many findings led to a change, and
+the push question and final report show that list, so whether a gate ran is never left to memory and
+later runs show which gates earn their cost.
 
 **Dock.** Once the draft PR is open, `sail` watches it: it fixes valid review comments and answers the
 rest, fixes failing checks caused by the diff, updates the branch when the base moves, pushes, keeps
@@ -98,7 +100,7 @@ from the project's `CLAUDE.md` and your Claude Code memory, not from the plugin.
 
 - [Claude Code](https://claude.com/claude-code)
 - `gh` (GitHub CLI), authenticated, for opening the PR
-- Python 3.8+ for tlc-spec-lean's scripts
+- Python 3.8+ for sail's scripts
 
 ## Install
 
@@ -125,8 +127,7 @@ claude plugin update ship@bzenky
 └── icon.png           # rendered from assets/icon.svg
 agents/verifier.md
 skills/
-├── sail/              # the flow, scripts/sail_next.py and its selftest.py; references/principles/ from pstack, MIT
-├── tlc-spec-lean/     # bundled, CC-BY-4.0, see NOTICE.md
+├── sail/              # the flow; references/ plan, build, review (adapted from tlc-spec-lean, CC-BY-4.0) and principles/ (pstack, MIT); scripts/
 └── the-judge/         # bundled, CC-BY-4.0, see NOTICE.md
 assets/icon.svg
 NOTICE.md              # third-party credits and changes
@@ -134,21 +135,21 @@ NOTICE.md              # third-party credits and changes
 
 ## Credits
 
-`ship` bundles two skills and borrows ideas from a third. Details, versions and changes are in
+`ship` bundles one skill, adapts a second and borrows ideas from a third. Details, versions and changes are in
 [NOTICE.md](NOTICE.md).
 
 - **tlc-spec-lean** by [Tech Leads Club](https://github.com/tech-leads-club) (CC-BY-4.0), derived
-  from tlc-spec-driven by Felipe Rodrigues.
+  from tlc-spec-driven by Felipe Rodrigues. Sail's plan, build and review stages are adapted from it.
 - **the-judge** by [Felipe Rodrigues](https://github.com/felipfr) (CC-BY-4.0).
 - **poteto-mode** from [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan
   (MIT). Eight of its principle files are bundled as Sail references; the goal-first,
   evidence-labelled, cite-the-principle and candour habits are adapted from poteto-mode.
 
-The bundled skills don't auto-trigger, so they don't compete with copies you already have; run them
-by name (`/ship:tlc-spec-lean`, `/ship:the-judge`) or through `/ship:sail`.
+The bundled the-judge doesn't auto-trigger, so it doesn't compete with a copy you already have; run
+it by name (`/ship:the-judge`) or through `/ship:sail`.
 
 ## License
 
-[MIT](LICENSE), except `skills/tlc-spec-lean/` and `skills/the-judge/`, which keep their authors'
-[CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) license, and
+[MIT](LICENSE), except `skills/the-judge/` and the files NOTICE.md lists as adapted from
+tlc-spec-lean, which keep their authors' [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) license, and
 `skills/sail/references/principles/`, which keeps pstack's MIT notice.

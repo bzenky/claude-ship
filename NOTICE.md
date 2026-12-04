@@ -3,24 +3,28 @@
 `ship` bundles the skills below. Each keeps its own license; the MIT license in [LICENSE](LICENSE)
 does not apply to them.
 
-## tlc-spec-lean
+## Adapted from tlc-spec-lean
 
-- **Path:** `skills/tlc-spec-lean/`
-- **Author:** Tech Leads Club, https://github.com/tech-leads-club. Derived by its authors from
-  tlc-spec-driven 3.3.0 (Felipe Rodrigues), tlc-plan and tlc-implement.
-- **Source:** https://github.com/tech-leads-club/agent-skills/tree/main/packages/skills-catalog/skills/%28development%29/tlc-spec-lean
-- **Version bundled:** 3.3.0, changed here and marked `3.3.0-ship.1` (not an upstream release)
-- **License:** CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/
-- **Changes:**
-  - `disable-model-invocation: true` added to the `SKILL.md` frontmatter, so the bundled copy runs
-    only by name or through `/ship:sail`.
-  - A live walk and route probes are required before the review is sent: rule 9 (after upstream's
-    rules 1-8) and the route clause in rule 4 of `SKILL.md`, the `## Routes` and `## Walked`
-    sections of `references/build.md` (without a plan, the walk goes in the report), the `**Walked:**` line in `references/plan.md`'s template and the
-    GraphQL row format in its Surface section, the precondition in `references/review.md`, the
-    resume row in `references/memory.md`, wider screen detection and `plan_routes`,
-    `plan_owes_walk` and `walked` in `scripts/lean_config.py`, the walk step in
-    `scripts/check_commit.py`'s next-step output, and matching `scripts/selftest.py` cases.
+Bundled until 0.10.0; since 0.11.0 sail owns its plan, build and review stages, adapted from it.
+
+- **Adapted material:** `skills/sail/references/plan.md`, `references/build.md`,
+  `references/review.md`, `scripts/check_commit.py`, `scripts/specs.py`, `scripts/validate_plan.py`,
+  and the Rules section of `skills/sail/SKILL.md`.
+- **Author of the original:** Tech Leads Club, https://github.com/tech-leads-club. Derived by its
+  authors from tlc-spec-driven 3.3.0 (Felipe Rodrigues), tlc-plan and tlc-implement.
+- **Source:** https://github.com/tech-leads-club/agent-skills/tree/main/packages/skills-catalog/skills/%28development%29/tlc-spec-lean, version 3.3.0
+- **License:** CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/. The adapted material keeps it.
+- **Changes:** merged into sail's stages and stops; the Assumptions table replaced by sail's
+  `assumed:` lines; `Must never` asked once and carried by IF/THEN criteria instead of a table;
+  `External behavior` reduced to a verified line under `Sources`; the capture files, the row-by-row
+  capture inventory and `Differences from the source` reduced to a design-reference rule;
+  `Settled mid-build` folded into `## Answers`; mermaid drawings required only when the path branches
+  or moves through states; the fresh reviewer kept for M/L only; `memory.md`'s resume table replaced
+  by `sail_next.py`; a live walk and route probes required before validation; added test rules
+  (regression tests seen failing first, every combination of a multi-input rule's states, a malformed
+  value for a widened sink, unrecognised input for validators, out-of-scope rows tested against a
+  criterion); `validate_plan.py` rewritten to the checks the new template needs; `check_commit.py`
+  keeps its message check and leaves next steps to `sail_next.py`.
 
 ## the-judge
 
@@ -51,3 +55,4 @@ does not apply to them.
 
 Replace its folder with the new upstream version, re-apply the change listed above, update the
 version here, and check that `skills/sail/SKILL.md` still names the right scripts and steps.
+tlc-spec-lean is no longer bundled: an upstream release is read for ideas, not synced.
