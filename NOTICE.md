@@ -40,11 +40,11 @@ Bundled until 0.10.0; since 0.11.0 sail owns its plan, build and review stages, 
 ## pstack principles
 
 - **Path:** `skills/sail/references/principles/`
-- **Author:** Lauren Tan, pstack 0.15.44, https://github.com/cursor/plugins/tree/main/pstack
+- **Author:** Lauren Tan, pstack 0.15.51, https://github.com/cursor/plugins/tree/main/pstack
 - **License:** MIT, copy in `skills/sail/references/principles/LICENSE`
 - **Files:** `model-the-domain`, `laziness-protocol`, `subtract-before-you-add`, `fix-root-causes`,
   `test-behavior-not-implementation`, `prove-it-works`, `attack-the-premise`, `boundary-discipline`,
-  each from pstack's `principle-<name>` skill.
+  `make-operations-idempotent`, `minimize-reader-load`, each from pstack's `principle-<name>` skill.
 - **Changes:** YAML frontmatter removed, since they are read as references, not skills. Text
   otherwise unchanged.
 - **Also adapted, no files:** from pstack's poteto-mode, rewritten in `skills/sail/SKILL.md`: the

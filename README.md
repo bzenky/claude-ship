@@ -143,7 +143,7 @@ NOTICE.md              # third-party credits and changes
   from tlc-spec-driven by Felipe Rodrigues. Sail's plan, build and review stages are adapted from it.
 - **the-judge** by [Felipe Rodrigues](https://github.com/felipfr) (CC-BY-4.0).
 - **poteto-mode** from [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan
-  (MIT). Eight of its principle files are bundled as Sail references; the goal-first,
+  (MIT). Ten of its principle files are bundled as Sail references; the goal-first,
   evidence-labelled, cite-the-principle and candour habits are adapted from poteto-mode.
 
 The bundled the-judge doesn't auto-trigger, so it doesn't compete with a copy you already have; run

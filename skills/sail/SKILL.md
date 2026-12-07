@@ -126,6 +126,8 @@ this file) before acting. Each is short; the table names when, the file says wha
 | wiring validation, error handling or a framework adapter | `boundary-discipline.md` |
 | a second fix on the same premise has failed the same gate | `attack-the-premise.md` |
 | about to call a step done or say something works | `prove-it-works.md` |
+| writing a job, consumer, webhook handler, migration or command that can be retried, rerun or stop halfway | `make-operations-idempotent.md` |
+| a wrapper, pass-through or adapter with one caller, or state a reader has to track across functions | `minimize-reader-load.md` |
 
 When a principle changed a decision, name it and the choice it changed, in the reply that reports that
 decision. Cite only files you read in this session.
