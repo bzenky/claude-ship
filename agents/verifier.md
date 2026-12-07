@@ -24,8 +24,11 @@ For each judge finding, and each "this holds" claim it made:
 ## Hunt
 
 Then a bounded hunt over the diff for missed blockers and should-fix items only, including a test that
-would pass if the rule it names were wrong, and tests that repeat what a shared helper's own spec
-already checks. Missed nits go in a nits list and change nothing.
+would pass if the rule it names were wrong, a test whose name claims more than the harness can
+observe, and tests that repeat what a shared helper's own spec already checks. Where the diff swaps
+an element, component, library or API for another, list what the new one does by default that the
+old one did not (key repeat, submit, focus, retries, events) and check each against the code and the
+tests. Missed nits go in a nits list and change nothing.
 
 ## Rules
 

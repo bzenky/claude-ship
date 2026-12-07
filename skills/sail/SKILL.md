@@ -131,9 +131,11 @@ When a principle changed a decision, name it and the choice it changed, in the r
 decision. Cite only files you read in this session.
 
 **Small follow-ups ship in this PR.** A finding from any pass or review comment that is outside the
-request but small goes into this PR: size XS or S, in files the diff already touches, no one-way door,
-and not already owned by another open ticket. Fix it in its own commit and record
-`assumed: fixed <finding> in this PR - <size>, <files>`. Anything else is a follow-up: list it with
+request but small goes into this PR: size XS or S, no one-way door, not already owned by another open
+ticket, and either in a file or component the diff already touches or the same defect the request
+fixes, found somewhere else (another copy of the pattern the ticket is about). "Pre-existing" alone
+never makes a finding out of scope: the reader of the PR sees the component, not the blame. Fix it
+in its own commit and record `assumed: fixed <finding> in this PR - <size>, <files>`. Anything else is a follow-up: list it with
 its size and why it is out, and raise it in the tracker only after the user agrees. The fresh
 reviewer's notes count as findings here: its one fix pass leaves them alone, so fix the small ones
 after that pass is committed, with the findings of Validate steps 3-6.
@@ -145,7 +147,8 @@ approach, give your real judgment. Decline or push back when that is true; agree
 final report rests on (it works, it is fixed, it is safe, this caused that) carries its evidence or its
 label in the same sentence: measured (with the command or file:line), inferred, or guess. Progress
 lines (`step 3 started`, `committed abc1234`) need none. Never hand the user a check you could run
-yourself.
+yourself. Commit messages and the PR body make claims too: they state only what the evidence shows,
+and say what the change does, not a cause or an impact no one measured.
 
 ## 0. Intake
 
@@ -285,7 +288,9 @@ backstop.
    | J1 | <the claim in one sentence> | <where> |
    ```
 6. Spot-check any new evidence the verifier cites, then fix what it CONFIRMED and what it found, in
-   commits. Report the judge result and the verifier's verdict table together.
+   commits. A note that a test cannot observe what its name claims (the harness stubs or leaves out
+   the thing) is a finding: rename the test or make it observe the thing. Report the judge result and
+   the verifier's verdict table together.
 7. If a fix in steps 3-6 changed behaviour, run the project's tests for the touched files and walk or
    probe again what it touched, adding to `**Walked:**`, then one more verifier round scoped to the new
    commits. Two rounds at most, unless a remaining gap can reach a user; a surviving mutant on a path no
@@ -317,6 +322,9 @@ one answer covers the push and the tickets. Then:
   review-bot trigger comment, post it; otherwise skip this step.
 - The Testing section is click-through steps for the reviewing developer, not a list of automated tests.
   Write it from `**Walked:**`: the same steps and requests, with what the reviewer should see.
+- Code the diff deletes that talked to a third party or looked like glue gets one line in the
+  template's notes section: why it existed (the commit that added it) and the evidence that it is no
+  longer needed (references/build.md, Code).
 
 List follow-ups (out-of-scope findings, residual risks) in the final report. Raise them in the tracker
 only after the user agrees, and never add scope to a ticket that is already in review, test or done:

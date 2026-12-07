@@ -33,6 +33,11 @@ slice turns out to be a layer, cut it again by outcome.
   reverts. A test that passes without the fix proves nothing: fix the test, not the threshold.
 - When a change sends new kinds of value into a sink - logs, a JSON encoder, SQL, a prompt - test a
   malformed value (a nil, invalid UTF-8, a huge value) and what happens when the sink raises.
+- A test is named for what it can observe. When the harness stubs or leaves out the thing the claim
+  is about (a third-party script, a queue, the network), name the test for the event it does see.
+- "Exactly once" is asserted after things settle: wait until the event shows up, let pending tasks
+  and frames run, then assert the exact count. A poll that stops at its first match lets a later
+  duplicate through.
 
 Each slice's tests run green before its commit. Before the last commit, run the repo's own test,
 build or type check, and lint commands. A command already red before any change is not yours to fix:
@@ -50,6 +55,15 @@ config, auth and data.
 - **Routes**: probe each route in `## Surface` (with no plan, each entry point the change adds or
   changes) once as a caller it allows and once as one it refuses, with a real token from the
   project's own sign-in. A probe that disagrees with a green test is a bug in the slice.
+- **Unchanged look**: when the change claims a screen looks the same (an element swap, a style reset,
+  a refactor of markup), compare base and branch on the same screen: the computed styles and box of
+  each changed element and its children, and a screenshot of each. Size alone is not the look.
+- **Default behaviours**: walk each item of the default-behaviour list (Code) as a user would reach
+  it - hold the key, double-click, submit the form, go back.
+- **Browser fallbacks**: if the browser tool is held by another session, drive the project's own
+  Playwright with the installed Chrome channel; a deployed site that returns 403 to headless Chrome
+  may accept a desktop user agent. To catch a navigation without leaving the page, fulfil it with an
+  empty 204: an aborted navigation is retried and counts twice.
 
 Write the `**Walked:**` line before Validate: what you did on each screen and what it showed, each
 probe's request, caller, status and the part of the response the claim is about. No screen and no
@@ -63,6 +77,16 @@ Outside the plan's scope, surface a bug or note an improvement (SKILL.md, follow
 nothing is missing: what a control needs to work for real is the work even when no criterion names
 it. Comments say a non-obvious why in plain words; never a criterion id, a plan section or a ticket
 number - those live in the commit message.
+
+- **What the new thing does by default.** When the diff swaps an element, component, library or API
+  for another, list what the new one does on its own that the old one did not: keyboard activation and
+  key repeat, form submit, focus and disabled semantics, retries, caching, redirects, events it fires.
+  Each item gets a test, a line on `**Walked:**`, or an `assumed:` line saying why it cannot matter.
+- **Before deleting code, read why it is there.** For code that talks to a third party or looks like
+  glue (a forwarded click, a retry, a sleep, a shim), read the commit that added it
+  (`git log -S '<line>'`) and check that its premise still holds in the running app, or on a deployed
+  one when local config differs. The evidence goes in the PR's notes, so a reviewer who reads the same
+  history sees why it went.
 
 ## Commit
 

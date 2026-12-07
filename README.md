@@ -75,9 +75,10 @@ the PR description current and re-triggers your review bot. It stops at "mark it
 gives its done signal and every check is green. The bot's trigger, re-trigger and done signal come
 from your `CLAUDE.md` or memory.
 
-**Small follow-ups ship in the PR.** A finding outside the request that is XS or S, in files the diff
-already touches, with no one-way door, is fixed in its own commit and recorded as `assumed:`. Bigger
-ones are listed with their size and go to the tracker only after you agree.
+**Small follow-ups ship in the PR.** A finding outside the request that is XS or S, with no one-way
+door, in a file or component the diff already touches or another copy of the defect the request fixes,
+is fixed in its own commit and recorded as `assumed:`. "Pre-existing" alone does not make it out of
+scope. Bigger ones are listed with their size and go to the tracker only after you agree.
 
 **Habits it holds in every stage:**
 
