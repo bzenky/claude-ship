@@ -119,6 +119,21 @@ def case_back_for_a_reround_is_accepted():
     assert stage_of(root, "list-filter") == "build"
 
 
+def case_back_with_an_open_pr_prints_the_amendment():
+    root = project({"list-filter": {"sail.md": S_RUN.replace("stage: validate/1-shared", "stage: dock")
+                                    + "pr: https://example.test/pr/1\n"}})
+    code, out = run(root, "--stage", "build")
+    assert code == 0 and "scope amendment" in out and "security gate" in out, out
+    code, out = run(root, "--stage", "validate/0-rebase")
+    assert code == 0 and "scope amendment" not in out, out
+
+
+def case_back_without_a_pr_prints_no_amendment():
+    root = s_project()
+    code, out = run(root, "--stage", "build")
+    assert code == 0 and "scope amendment" not in out, out
+
+
 def case_done_ends_the_run_from_any_stage():
     root = s_project()
     code, out = run(root, "--stage", "done")
@@ -195,7 +210,7 @@ stage: build
 PLAN = """# List filter
 
 **Approved**: 2026-12-04 - user: "ok, go"
-**Break the plan:** not owed - no third-party write, no door
+**Break the plan:** round 1 - critical: 0, high: 0 - nothing changed
 **Walked:** <each screen used>
 **Review:** <sent at>
 **Fix pass:** <done>
@@ -299,12 +314,18 @@ def case_validate_catches_what_makes_a_plan_lie():
                   .replace("**Open questions:** none", "**Open questions:** Q2 colours?")
                   .replace("None - nothing stored changes",
                            "| One-way door | Literal shape | Alternative rejected |\n| --- | --- | --- |\n| new column | `done_at` | |")
-                  .replace("**Break the plan:** not owed - no third-party write, no door", "**Break the plan:** <round>"))
+                  .replace("**Break the plan:** round 1 - critical: 0, high: 0 - nothing changed", "**Break the plan:** <round>"))
     code, out = validate(broken)
     assert code == 1, out
     for needle in ("criterion 1 has no SHALL", "a caller who may not", "names no criterion it was tested against",
                    "Open questions", "literal shape and the alternative", "run the break round"):
         assert needle in out, (needle, out)
+
+
+def case_validate_needs_the_break_round_without_a_door():
+    code, out = validate(PLAN.replace("**Break the plan:** round 1 - critical: 0, high: 0 - nothing changed",
+                                      "**Break the plan:** <round>"))
+    assert code == 1 and "run the break round" in out, out
 
 
 def commit(msg):

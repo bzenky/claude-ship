@@ -27,7 +27,8 @@ Usage:
 --stage rewrites the `stage:` line of the feature's sail.md (the only open run when --feature is
 omitted), then prints the report. It accepts the current stage, the next one in order, any earlier
 one (a re-round), or `done` (the run ends); it refuses a stage the size does not have and a move that
-skips a stage, so a conditional step is entered and decided there, not jumped over.
+skips a stage, so a conditional step is entered and decided there, not jumped over. Moving back while
+a PR is open prints what a scope amendment owes again.
 
 Exit codes: 0 read or moved, 1 a sail.md is missing a field or names an unknown size or stage,
 2 --stage could not be applied (no such run, several open runs without --feature, or an unknown stage).
@@ -43,7 +44,7 @@ from specs import APPROVED_RE, FIX_DONE_RE, REVIEW_SENT_RE, owes_walk, read_line
 INTAKE = ("intake", "ticket key and title, readiness gaps, goal, size and base stated in the first message; goal, size and base written here")
 ML = [
     INTAKE,
-    ("plan", "references/plan.md: plan.md, the break round when owed, then stop for approval"),
+    ("plan", "references/plan.md: plan.md, the break round, then stop for approval"),
     ("build", "references/build.md: slice by slice, each committed, the `**Walked:**` line written"),
     ("validate/0-rebase", "rebase onto the base, update deps and schema, re-walk what the rebase touched"),
     ("validate/1-shared", "if shared code changed, run every test file that observes its output"),
@@ -218,6 +219,10 @@ def set_stage(root, stage, feature=None):
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     print(f"`{feature}`: stage set to {stage}")
+    if fields.get("pr") and stage != "done" and order.index(stage) < at:
+        print(f"`{feature}`: scope amendment on an open PR: every stage from {stage} to dock runs again, "
+              "scoped to the new commits; walk, Validate gates, security gate and the project's steps "
+              "before ready are owed again for the diff as it now stands; update the PR body")
     return None
 
 

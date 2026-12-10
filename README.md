@@ -75,10 +75,15 @@ the PR description current and re-triggers your review bot. It stops at "mark it
 gives its done signal and every check is green. The bot's trigger, re-trigger and done signal come
 from your `CLAUDE.md` or memory.
 
-**Small follow-ups ship in the PR.** A finding outside the request that is XS or S, with no one-way
-door, in a file or component the diff already touches or another copy of the defect the request fixes,
-is fixed in its own commit and recorded as `assumed:`. "Pre-existing" alone does not make it out of
-scope. Bigger ones are listed with their size and go to the tracker only after you agree.
+**Follow-ups are the exception.** Every finding, nits and review notes included, is fixed in the PR in
+its own commit and recorded as `assumed:`. It becomes a follow-up only when the fix is bigger than S,
+another open ticket owns it, or it sits in a file the diff does not touch and is not another copy of
+the defect the request fixes. Follow-ups go to the tracker only after you agree.
+
+**One ticket, one PR.** Splitting a change into several PRs, or stacking it on another PR's branch, is
+asked as its own question with its cost, never approved inside a plan's "ok". When the scope grows
+after approval, the run goes back to plan or build and every gate after that runs again for the new
+commits.
 
 **Habits it holds in every stage:**
 

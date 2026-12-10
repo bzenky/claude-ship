@@ -12,7 +12,7 @@ author's and the user's (references/plan.md, Before presenting).
   ERROR  a Surface row with no status code, or one whose Who is not `anyone` and whose Status names
          no code for a caller who may not (3xx, 401, 403, 404)
   ERROR  an Out of scope row that names no criterion it was tested against
-  ERROR  Landing has a door and the `**Break the plan:**` line is not filled
+  ERROR  the `**Break the plan:**` line is not filled
   ERROR  an `**Approved**:` line that is filled but has no date and no quoted user words
   ERROR  the plan is approved while `**Open questions:**` still lists one
   WARN   a criterion carries a vague word instead of a concrete value
@@ -65,8 +65,8 @@ def check(lines):
     for r in doors:
         if len(r) < 3 or not filled(r[1]) or not filled(r[2]):
             errors.append(f"Landing row {r[0]!r} needs its literal shape and the alternative rejected")
-    if doors and not filled(line_value(lines, "Break the plan") or ""):
-        errors.append("Landing has a door: run the break round and fill `**Break the plan:**`")
+    if not filled(line_value(lines, "Break the plan") or ""):
+        errors.append("run the break round and fill `**Break the plan:**`")
 
     for r in table_rows(section(lines, "Surface")):
         if not r or r[0].startswith("<"):

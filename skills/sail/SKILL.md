@@ -42,6 +42,10 @@ Stop anyway, whatever the mode, when:
   is additive and old code ignores it: once data is written, the format changes only by migrating it;
 - the evidence rules out the change that was asked for;
 - the ticket or request is not ready to build from (Intake step 2);
+- the change would ship as more than one PR, or stack on another open PR's branch instead of the
+  base. One ticket is one PR. A split is asked as its own question, with what it costs (a branch
+  rebuilt, gates and evidence run twice) and what it buys. It is never an `assumed:` line and never
+  part of the decisions a plan's "ok" approves;
 - a test, build or lint command was red before the change;
 - two fixes on the same premise have failed the same gate (`attack-the-premise.md`);
 - a product decision is one where a wrong guess costs more than the question, for example two
@@ -132,15 +136,26 @@ this file) before acting. Each is short; the table names when, the file says wha
 When a principle changed a decision, name it and the choice it changed, in the reply that reports that
 decision. Cite only files you read in this session.
 
-**Small follow-ups ship in this PR.** A finding from any pass or review comment that is outside the
-request but small goes into this PR: size XS or S, no one-way door, not already owned by another open
-ticket, and either in a file or component the diff already touches or the same defect the request
-fixes, found somewhere else (another copy of the pattern the ticket is about). "Pre-existing" alone
-never makes a finding out of scope: the reader of the PR sees the component, not the blame. Fix it
-in its own commit and record `assumed: fixed <finding> in this PR - <size>, <files>`. Anything else is a follow-up: list it with
-its size and why it is out, and raise it in the tracker only after the user agrees. The fresh
-reviewer's notes count as findings here: its one fix pass leaves them alone, so fix the small ones
-after that pass is committed, with the findings of Validate steps 3-6.
+**Follow-ups are the exception.** Every finding is fixed in this PR, in its own commit, recorded as
+`assumed: fixed <finding> in this PR - <size>, <files>`. That covers any pass, a reviewer's note,
+a nit the judge or verifier left, and a review comment. A finding becomes a follow-up only when one
+of these holds:
+
+- (a) the fix is bigger than S;
+- (b) another open ticket owns it;
+- (c) it is in a file the diff does not touch, and it is not another copy of the defect the request
+  fixes.
+
+A fix that needs a one-way door is a stop, not a follow-up. "Pre-existing", "outside the ticket",
+"a nit" or "kept as a note" never keeps a finding out on its own: the reader of the PR sees the
+component, not the blame. A finding you judge wrong is refuted with its evidence, not deferred.
+Write each follow-up as `follow-up: <finding> - <size> - <a, b or c: why>`. Raise it in the tracker
+only after the user agrees. The fresh reviewer's notes count as findings: its one fix pass leaves
+them alone, so fix them after that pass is committed, with the findings of Validate steps 3-6.
+
+**Say where the run is.** Every message that ends a turn from Validate on opens with one line:
+`<stage> · <PR url, or no PR yet> · next: <one action> - <who: me or you>`. The user runs other work
+in parallel and reads this line first.
 
 **No is an acceptable answer.** Asked whether to do something, invited to add scope, or shown an
 approach, give your real judgment. Decline or push back when that is true; agreement is not the default.
@@ -173,7 +188,10 @@ and say what the change does, not a cause or an impact no one measured.
    A gap the code or the project's docs answer is no gap. A gap with one reasonable reading, where a
    wrong guess costs a small rework, is taken on that reading and recorded as `assumed:`. Any other gap
    is a stop: ask every question in one message, each with the reading you recommend and what changes
-   if it is wrong, and plan nothing until the answers come.
+   if it is wrong, and plan nothing until the answers come. Before drafting a question for anyone but
+   the user (a product owner, the ticket's author), check that the ticket's comments, its linked and
+   sibling tickets, the plan's `## Answers` and `STATE.md` leave it open. If they answer it, take
+   their answer and cite it. The question goes to the user, who decides whether to send it on.
 3. If `.specs/STATE.md` has a `## Handoff` for this feature, read it and say so.
 4. Restate the goal (above).
 5. Pick the size, with one line of why, and the base branch the PR will target. The base decides the
@@ -213,9 +231,8 @@ missing field or an unknown stage, and 2 when `--stage` cannot be applied; fix `
 
 ## 1. Plan (stop for M/L)
 
-- **M/L**: write `plan.md` as `references/plan.md` says and run `validate_plan.py <feature>`. When
-  the plan has a third-party write or a one-way door, run the break round before the stop, so the
-  plan you present carries its `**Break the plan:**` line. Then ask the product decisions and what
+- **M/L**: write `plan.md` as `references/plan.md` says and run `validate_plan.py <feature>`. Run
+  the break round before the stop, so the plan you present carries its `**Break the plan:**` line. Then ask the product decisions and what
   must never happen in the same message as the plan, each with its recommendation, and stop for
   approval. Replies go verbatim under `## Answers`; the `**Approved**:` line quotes the user's words.
   Never fill either on your own.
@@ -298,16 +315,25 @@ backstop.
    commits. Two rounds at most, unless a remaining gap can reach a user; a surviving mutant on a path no
    user reaches is a note, not a failure. The fresh review is not sent again.
 8. The repo's own test, build and lint commands pass at `HEAD`, and the tree is clean. A red command
-   goes right after the goal in the final report, before anything else.
+   goes right after the goal in the final report, before anything else. When the full suite fails
+   outside the diff, check those failures on the base once per base commit and keep the list in
+   `.specs/STATE.md` under `## Known failures` (`<base> <hash>: <test file> ...`). A later run on the
+   same base commit compares against that list instead of running the base again.
 
 If the project defines a security gate skill, run it after step 8 when the change is security work or
 the project's rules say the change needs it (for example a new entry point, sign-in, tokens or
-permissions); its NO-GO stops the PR.
+permissions); its NO-GO stops the PR. Decide it from the diff as it stands, not from the plan: a
+server or API change that came in later still owes it.
+
+**Project steps before ready.** The project's `CLAUDE.md` or the user's memory may name steps to run
+before a PR is marked ready, such as an evidence comment or a handoff skill. They may apply only to
+some releases, labels or bases; check which ones apply to this change at intake and record each as
+`assumed:`. Each one that applies is a gate, and it runs in Dock before the "mark it ready?" stop.
 
 **Gate checklist.** Keep one line per gate in `sail.md` as `gate: <name> - <ran|skipped|red> - found
 <n> - <result or why skipped>`, written when the gate finishes: for M/L the plan-break round, then
 tests for touched files, walk, shared-output tests, fresh reviewer (M/L), code-review, judge,
-verifier, the repo's commands, and the security gate. XS lists the gates it runs. `found` counts what
+verifier, the repo's commands, the security gate, and the project's steps before ready. XS lists the gates it runs. `found` counts what
 that gate turned up that led to a change - a fix, a criterion, a question - not notes or refuted
 claims, so later runs show which gates earn their cost. The push question and the final report show
 this list as it is in the file, so whether a gate ran is never left to memory.
@@ -358,13 +384,25 @@ On each change to the PR:
   comments, so they do not count toward Validate's two. Write each as a `gate:` line. A fix bigger
   than S, or one that opens a one-way door, is a stop.
 
-Then push (no stop while the PR is a draft), update the PR's title and body in the same step whenever
-what the PR does changed, re-trigger the review bot as the project says, and update the Handoff.
+Then push (no stop while the PR is a draft), re-trigger the review bot as the project says, and update
+the Handoff. Update the PR's title and body whenever what they say is no longer true: after a push,
+and also after a decision, a resolved conflict or a scope amendment that came with no push.
 
 Stop and ask "mark it ready?" when the review bot gives its done signal, every check is green at
-`HEAD`, and no review thread is waiting on an answer. With no review bot, green checks and no open
+`HEAD`, the project's steps before ready that apply have run, and no review thread is waiting on an
+answer. With no review bot, green checks and no open
 thread are enough. Never mark the PR ready yourself. Once the user marks it or says to, every
 further push is a stop. Run `sail_next.py --stage done` when the PR is merged or the user ends the run.
+
+## Scope amendment
+
+When the scope grows after the plan was approved (new criteria, another ticket's work or a planned
+second PR folded in, a review comment that asks for more), the run goes back. M/L: `--stage plan`,
+the new criteria and their questions, and the user's approval. S: `--stage build` with the new
+`assumed:` lines in `request.md`. Then every stage runs again from there, scoped to the new commits:
+the walk for any new screen or route, the gates of Validate, the security gate and the project's
+steps before ready, decided again for the diff as it now stands. Evidence recorded before the
+amendment that no longer shows what the PR does is recorded again.
 
 ## Final report
 

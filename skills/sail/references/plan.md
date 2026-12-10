@@ -143,7 +143,7 @@ that goes missing.
 
 ## Break the plan
 
-A plan with a write to a third-party system or a `Landing` door is broken before the user reads it.
+Every M/L plan is broken before the user reads it.
 Start a fresh sub-agent - never yourself - with this prompt, filled in, nothing of your own added:
 
 ```
@@ -175,7 +175,7 @@ The user's request:
 
 Each critical finding changes the plan or becomes a question asked with the others; a high one does
 the same or stays with your reason on the line. One round, never a second. Record it:
-`**Break the plan:** round 1 - critical: <n>, high: <n> - <what changed>`, or `not owed - <why>`.
+`**Break the plan:** round 1 - critical: <n>, high: <n> - <what changed>`.
 
 ## Then stop
 
@@ -193,7 +193,7 @@ under `## Answers` marked `(mid-build)`, before its code.
 # <Feature>
 
 **Approved**: <YYYY-MM-DD - user: "their words", written when they approve>
-**Break the plan:** <round 1 - critical: n, high: n - what changed; or not owed - why>
+**Break the plan:** <round 1 - critical: n, high: n - what changed>
 **Walked:** <written before Validate - each screen used and what it showed; each route probed: request, caller, status, what came back>
 **Review:** <written when the fresh review is sent - sent at <short hash>>
 **Fix pass:** <done - what it changed, or no changes needed>
