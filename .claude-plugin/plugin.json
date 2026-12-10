@@ -1,6 +1,6 @@
 {
   "name": "ship",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Delivery workflow: /ship:sail takes a ticket or a request from intake to a draft PR: an approved plan, slice-by-slice build with a live walk, and independent review passes.",
   "author": {
     "name": "bzenky"
