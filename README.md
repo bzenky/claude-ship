@@ -50,8 +50,12 @@ the PR is marked ready (every push after that stops too). Later pushes to the dr
 makes for you is recorded as an `assumed:` line (in `sail.md`, or in `request.md` for an S change's
 product decisions), shown with the push question, and listed
 at the top of the final report. It still stops on a one-way door you didn't approve, evidence against
-the request, a ticket that isn't ready, a command that was red before the change, or two failed fixes on the same premise. Say
-`careful` in the request to bring every stop back.
+the request, a ticket that isn't ready, a command that was red before the change, two failed fixes on the same premise,
+or a change that would ship as more than one PR. Say `careful` in the request to bring every stop back.
+
+**The plan is attacked before you read it.** For M/L, a fresh sub-agent tries to break the plan
+(harm to a user, data lost, the request not delivered) before the approval stop; what it finds changes
+the plan or becomes a question.
 
 **The full gate**, in order, each step on the code the previous one left:
 
@@ -64,6 +68,9 @@ the request, a ticket that isn't ready, a command that was red before the change
 4. `the-judge` over the local branch, results in chat only, never posted.
 5. One `ship:verifier` subagent refutes the judge's findings and hunts for missed blockers.
 6. Fixes, then at most one more scoped verifier round; the repo's test, build and lint commands pass.
+7. The project's security gate when the diff as it stands needs it, and any steps your `CLAUDE.md` or
+   memory names before a PR is marked ready (an evidence comment, a handoff skill), for the releases
+   they apply to.
 
 Each gate's result goes on a `gate:` line in `sail.md` with how many findings led to a change, and
 the push question and final report show that list, so whether a gate ran is never left to memory and
@@ -72,7 +79,7 @@ later runs show which gates earn their cost.
 **Dock.** Once the draft PR is open, `sail` watches it: it fixes valid review comments and answers the
 rest, fixes failing checks caused by the diff, updates the branch when the base moves, pushes, keeps
 the PR description current and re-triggers your review bot. It stops at "mark it ready?" once the bot
-gives its done signal and every check is green. The bot's trigger, re-trigger and done signal come
+gives its done signal, every check is green and the project's steps before ready have run. The bot's trigger, re-trigger and done signal come
 from your `CLAUDE.md` or memory.
 
 **Follow-ups are the exception.** Every finding, nits and review notes included, is fixed in the PR in
@@ -92,6 +99,8 @@ commits.
 - **Lean code.** Name the data shape before the logic, subtract before adding, fix root causes,
   test behaviour rather than implementation, guard at boundaries, attack a premise that keeps
   failing, and prove it works on the real artifact.
+- **Say where the run is.** From Validate on, every message that ends a turn opens with the stage,
+  the PR link and the one next action, and who owns it.
 - **Evidence-labelled replies.** Every claim a decision or the report rests on is marked measured,
   inferred or guess.
 - **State on disk.** Goal, size, base, stage, the PR link, each gate's result and every `assumed:` call live in
