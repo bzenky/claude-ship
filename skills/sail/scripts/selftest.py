@@ -2,8 +2,8 @@
 """
 selftest.py - checks Sail's scripts against throwaway runs: sail_next.py's report, the `assumed:`
 list from both files, every rule `--stage` enforces and the walk/review/fix-pass steps it prints;
-validate_plan.py on a good and a broken plan; check_commit.py on good and bad messages. Each case
-runs the real script in a temp project root.
+validate_plan.py on a good and a broken plan. Each case runs the real script in a temp project
+root.
 
 Usage:
   python3 <sail-dir>/scripts/selftest.py
@@ -328,17 +328,16 @@ def case_validate_needs_the_break_round_without_a_door():
     assert code == 1 and "run the break round" in out, out
 
 
-def commit(msg):
-    return run(tempfile.mkdtemp(), "--message", msg, script=os.path.join(HERE, "check_commit.py"))
-
-
-def case_check_commit_accepts_and_rejects():
-    code, out = commit("feat(cli): add a pending filter (S1, criterion 1)")
-    assert code == 0 and "sail_next.py" in out, out
-    for bad, needle in (("Add filter", "does not match"), ("feat: Add filter", "lowercase"),
-                        ("feat: add filter\n\nCo-Authored-By: x", "agent trailer")):
-        code, out = commit(bad)
-        assert code == 1 and needle in out, (bad, out)
+def case_status_line_from_validate_on():
+    root = s_project()
+    code, out = run(root)
+    assert code == 0 and "status line: validate/1-shared · no PR yet · next:" in out, out
+    with open(os.path.join(root, ".specs", "features", "list-filter", "sail.md"), "a", encoding="utf-8") as f:
+        f.write("pr: https://example.test/pr/7\n")
+    code, out = run(root)
+    assert "status line: validate/1-shared · https://example.test/pr/7 (body current|body updated)" in out, out
+    code, out = run(root, "--stage", "build")
+    assert "status line" not in out, out
 
 
 def main():

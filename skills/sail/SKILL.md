@@ -86,6 +86,12 @@ These hold in every stage, even when no reference is read.
    `request.md`, and `.specs/STATE.md` hold every answer, decision and run line in the turn it
    happens. After a compaction or in a new session, re-read this file and the current stage's
    reference, run `sail_next.py`, and reconcile with git: the commits are fact, a note is intent.
+7. **From Validate on, every message that ends a turn opens with the status line**, before anything
+   else, the final report included: `<stage> · <PR url, or no PR yet> · next: <one action> - <me or
+   you>`. Once a PR is open, the PR part reads `<PR url> (body current)` or `<PR url> (body updated)`:
+   before writing it, hold the PR's title and body against this turn's pushes, decisions, answers and
+   check results, and update them first when they no longer hold. `sail_next.py` prints it with the
+   stage and PR filled in. The user runs other work in parallel and reads this line first.
 
 ## References and bundled skill
 
@@ -96,7 +102,7 @@ Resolve `<sail-dir>` as the directory that holds this `SKILL.md`, and `<skills>`
 | `<sail-dir>/references/plan.md` | the M/L plan: problem, criteria, shape, doors, the break round, the template |
 | `<sail-dir>/references/build.md` | slices, tests, the walk, commits |
 | `<sail-dir>/references/review.md` | the fresh reviewer's fixed prompt and its one fix pass (M/L) |
-| `<sail-dir>/scripts/` | `sail_next.py`, `validate_plan.py`, `check_commit.py`, `selftest.py` (after editing a script) |
+| `<sail-dir>/scripts/` | `sail_next.py`, `validate_plan.py`, `selftest.py` (after editing a script) |
 | `<skills>/the-judge` | the last review pass, chat only; use this bundled copy even when the project has its own |
 | `/code-review` (built in) | correctness pass before the judge |
 
@@ -114,7 +120,7 @@ or a decision log, use that instead. Every `active` entry constrains the plan.
 behind it, and the smallest change you expect to meet it. Don't wait for confirmation. If the evidence
 rules out the change that was asked for, show the evidence and stop. Write it as one sentence on
 `sail.md`'s `goal:` line, and from then on quote that line, not your memory of it, at the top of every
-subagent brief and of the final report: a subagent that doesn't know the goal optimises for its own
+subagent brief and, right after the status line, of the final report: a subagent that doesn't know the goal optimises for its own
 reading of the task, and a goal rebuilt after a compaction drifts.
 
 **Lean code.** When one of these situations comes up, read its file in `references/principles/` (beside
@@ -143,8 +149,10 @@ of these holds:
 
 - (a) the fix is bigger than S;
 - (b) another open ticket owns it;
-- (c) it is in a file the diff does not touch, and it is not another copy of the defect the request
-  fixes.
+- (c) it is outside what the change touches: not in a file the diff touches, not in code the changed
+  behaviour runs through (a component, helper or handler the changed screen, route or job calls),
+  and not another copy of the defect the request fixes. An XS or S fix in code the changed behaviour
+  runs through is fixed here, even when its file is not in the diff yet.
 
 A fix that needs a one-way door is a stop, not a follow-up. "Pre-existing", "outside the ticket",
 "a nit" or "kept as a note" never keeps a finding out on its own: the reader of the PR sees the
@@ -152,10 +160,6 @@ component, not the blame. A finding you judge wrong is refuted with its evidence
 Write each follow-up as `follow-up: <finding> - <size> - <a, b or c: why>`. Raise it in the tracker
 only after the user agrees. The fresh reviewer's notes count as findings: its one fix pass leaves
 them alone, so fix them after that pass is committed, with the findings of Validate steps 3-6.
-
-**Say where the run is.** Every message that ends a turn from Validate on opens with one line:
-`<stage> · <PR url, or no PR yet> · next: <one action> - <who: me or you>`. The user runs other work
-in parallel and reads this line first.
 
 **No is an acceptable answer.** Asked whether to do something, invited to add scope, or shown an
 approach, give your real judgment. Decline or push back when that is true; agreement is not the default.
@@ -251,8 +255,7 @@ XS skips this phase.
 
 ## 2. Build
 
-Build as `references/build.md` says, committing each slice without asking (rule 3), with
-`check_commit.py` before each commit when the repo uses Conventional Commits. Before each commit,
+Build as `references/build.md` says, committing each slice without asking (rule 3). Before each commit,
 strip comments that restate the code: keep only a non-obvious why.
 
 The build is not done until the change has run live (rule 4) and the `**Walked:**` line says what
@@ -367,7 +370,8 @@ The PR is open as a draft; Dock takes it to the point where the user only has to
 Run `sail_next.py --stage dock`. Watch the PR with the host's PR watch tool if there is one; without one, tell the
 user Dock resumes when they say the PR changed, and end the turn. Never poll in a loop.
 
-On each change to the PR:
+On each change to the PR, run `sail_next.py` first: it re-reads the run after a compaction and prints
+the status line (rule 7) this turn opens with. Then:
 
 - **A review comment, from the bot or a person.** Read the whole thread and the code it points to.
   Valid: fix it in a commit (the follow-ups rule decides whether it belongs in this PR) and answer or
@@ -408,7 +412,7 @@ amendment that no longer shows what the PR does is recorded again.
 
 Give it when the draft PR opens, and again, shorter, at the Dock stop.
 
-Open with the goal, then any `red` gate, then the decisions you made for the user: each `assumed:`
+Open with the status line (rule 7), then the goal, then any `red` gate, then the decisions you made for the user: each `assumed:`
 line `sail_next.py` lists from `sail.md` and `request.md`, one line each, then the rest of the gate checklist. Then: what changed, the size and why, what ran live (walked,
 probed, or handed to the user), for M/L the fresh reviewer's verdict and what its fix pass changed, the judge and
 verifier verdicts (what was fixed, what was refuted), the principles that changed a decision, open

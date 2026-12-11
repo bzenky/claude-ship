@@ -5,7 +5,8 @@ moves the run to a stage, so every stage change prints what the new stage owes.
 
 After a compaction one command says where the run is, instead of a rule read hours earlier. From
 build through the fresh review it also reads the run lines in plan.md (M/L) or request.md (S) and
-prints the walk, review or fix pass still owed.
+prints the walk, review or fix pass still owed. From Validate on it prints the status line each
+turn-ending message opens with; with a PR open, that line asks whether the PR body still holds.
 
 sail.md holds one `key: value` per line (a leading `- ` is fine):
 
@@ -134,6 +135,16 @@ def spec_next(feature_dir, size):
     return "make the one fix pass, write `**Fix pass:** done - <what it changed>` in plan.md, commit"
 
 
+def first_validate(order):
+    return next(s for s in order if s.startswith("validate/"))
+
+
+def status_line(stage, pr):
+    """The line every turn-ending message opens with from Validate on (SKILL.md, rule 7)."""
+    where = f"{pr.split()[0]} (body current|body updated)" if pr else "no PR yet"
+    return f"{stage} · {where} · next: <one action> - <me or you>"
+
+
 def report(root):
     base = os.path.join(root, ".specs", "features")
     if not os.path.isdir(base):
@@ -168,6 +179,8 @@ def report(root):
                f"  then: {order[i + 1]}"]
         if fields.get("pr"):
             out.append(f"  pr: {fields['pr']}")
+        if stage in order[order.index(first_validate(order)):]:
+            out.append(f"  status line: {status_line(stage, fields.get('pr'))}")
         out += [f"  gate: {g}" for g in gates]
         out += [f"  assumed ({src}): {a}" for a, src in decisions]
         if size != "XS" and stage in SPEC_STAGES:
