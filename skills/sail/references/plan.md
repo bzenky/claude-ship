@@ -1,65 +1,67 @@
 # Plan
 
-The one file a human reads to object to the work before any code. The builder, the reviewer and
-the verifier hold the work against it, so what it leaves out reaches nobody. Size M/L only; S keeps
-`request.md` (SKILL.md, Plan) and XS has no plan.
+plan.md is where a person can object to the work before any code exists. The builder, the fresh
+reviewer and the verifier all measure the work against it, so anything it omits is checked by no one.
+Only M/L changes get one; S keeps `request.md` (SKILL.md, Plan) and XS has none.
 
-## Before asking anything
+## First, without asking
 
-- Read `.specs/STATE.md` `## Decisions`. Every `active` `AD-NNN` constrains the shape: conform, or
-  append an entry that supersedes it and say why.
-- Open every design reference that came with the request, in full, every frame and state.
-- Facts you look up or run; only decisions are asked. A decision is the user's when it is scope,
-  priority, product behaviour or a trade-off, has more than one defensible answer, and the code does
-  not settle it. Anything else is an `assumed:` line in `sail.md`.
+- Read `## Decisions` in `.specs/STATE.md`. Each `active` `AD-NNN` limits the shape you may choose:
+  follow it, or add a new entry that supersedes it and give the reason.
+- Open every design reference the request came with, all of it, every frame and every state.
+- Look up or run anything that is a fact. Ask only decisions. A decision belongs to the user when it
+  is about scope, priority, product behaviour or a trade-off, more than one answer is defensible, and
+  the code does not already settle it. Every other choice is an `assumed:` line in `sail.md`.
 
 ## Problem
 
-Present tense, no solution inside it: what is true today that should not be, who pays for it, what
-it costs. Copy the evidence the source gives, or say it gives none. Close with one line: what is
-different for a user when this ships. That line is what the build and every review are held to.
+Write it in the present tense and keep the solution out of it: what is true now that should not be,
+who bears it, and what it costs them. Quote whatever evidence the source gives, or say it gives none.
+End with one line saying what changes for a user once this ships. The build and every review are
+measured against that line.
 
-## Ask
+## Questions for the user
 
-Ask every product decision in the message that presents the plan, each with your recommendation,
-so "ok" approves all of it. Also ask, once, **what must never happen**, with your own list as the
-recommendation: harm to a user (an email they should not get, access they should not have, data
-lost), to the business (a charge, a token another job needs, a vendor's ban), to a third party. Each
-item the user keeps becomes an IF/THEN criterion marked `(must never)`, whose test fails if the
-guard is gone. A harm with no mechanism that can prevent it is a question, not a criterion.
+Put every product decision in the same message as the plan, each with the answer you recommend, so
+one "ok" settles all of them. Ask once, too, **what must never happen**, and offer your own list as the
+recommended answer. Cover harm to a user (an email or message they should not get, access granted that
+should not be, data gone), to the business (money charged, a credential some other job depends on, a
+vendor suspending the account), and to a third party. Every item the user keeps becomes an IF/THEN criterion marked `(must never)`, with a test that
+goes red if its guard is removed. A harm that no mechanism could prevent is a question, not a
+criterion.
 
-Each reply goes under `## Answers` in the turn it arrives, verbatim, with what it changed: a
-criterion, an `Out of scope` row, an `AD-NNN`. Each clause of a reply - a rule, a code, a refusal, a
-value - is carried by a criterion; a clause no criterion carries is a gap. Answers are not the
-approval: write them in, present the plan again, and stop.
+Write each reply under `## Answers` in the turn it arrives, word for word, with what it changed: a
+criterion, an `Out of scope` row, an `AD-NNN`. Every clause of a reply (a rule, a code of any kind, a refusal, a value) must be carried by some criterion; a clause none carries is a gap. Replies do not approve the
+plan: add them, present the plan again, and stop.
 
-A third-party behaviour the plan relies on - what a call does besides (an email, access granted, a
-record elsewhere), what a read hides, what a repeat or a retry does, who else spends the token - is
-verified before the plan is presented: a sandbox call, a test, a read-only production observation, the
-vendor's doc or the vendor in writing. Record it under `## Sources` with how it was verified. One
-nobody can verify is a question that blocks the plan.
+Before you present the plan, verify every third-party behaviour it depends on: what a call does on the
+side (sends an email, grants access, writes a record elsewhere), what a read leaves out, what happens
+on a repeat or a retry, who else draws on the same token. Verify it with a sandbox call, a test, a
+read-only look at production, the vendor's documentation, or the vendor's written word, and note
+under `## Sources` which. A behaviour no one can verify becomes a question that blocks the plan.
 
-## Walk the surfaces
+## Surfaces and what each one owes
 
-Each kind of surface carries the same decisions. For every one the feature exposes, each item
-becomes a criterion, an existing behaviour you name, or nothing to decide:
+Each kind of surface comes with the same set of decisions. For every surface the feature exposes,
+every item below ends as a criterion, as an existing behaviour you name, or as nothing to decide:
 
-- **a screen**: empty, loading, error and unauthorised states; ordering; the widths it must work
-  at; what a long list or wide table does; what a destructive action confirms; what each control
-  does when used - who acts, which control, what the page shows afterwards;
-- **an API or webhook**: response and error shape with codes, who may call it, what a caller who
-  may not gets, rate limits;
-- **a command or job**: output, flags and defaults, exit codes, what a stop or a crash halfway
-  leaves, what a rerun does twice, two copies at once, the first run's backlog, the shared tokens
-  or queues it can starve;
-- **a write to a third party**: what else the call does, what a repeat does, what the vendor's
-  reads hide afterwards;
-- **a validator, parser or allowlist**: unknown inputs, known inputs in the wrong place, malformed
-  shapes at every level, and any size or depth bound exercised with unrecognised input.
+- **a screen**: the empty, loading, error and not-allowed states; order; the widths it has to work
+  at; how a long list or a wide table behaves; what a destructive action asks before it acts; for
+  each control, who uses it, which control it is, and what the page shows next;
+- **an API or webhook**: the shape of responses and errors, with codes; who may call it; what a
+  caller who may not receives; rate limits;
+- **a command or job**: its output, flags and defaults, exit codes; what is left behind when it stops
+  or crashes halfway; what running it twice does; two copies running together; the backlog on the
+  first run; shared tokens or queues it could starve;
+- **a write to a third party**: what else the call triggers, what repeating it does, what the
+  vendor's reads stop showing afterwards;
+- **a validator, parser or allowlist**: inputs it does not know, known inputs in the wrong place,
+  malformed shapes at each level, and every size or depth limit tried with input it does not
+  recognise.
 
-The two that hide best: the error shape and the empty state.
+The error shape and the empty state are the two most often missed.
 
-## Criteria in EARS
+## Criteria, written in EARS
 
 | Pattern | Template |
 | --- | --- |
@@ -69,149 +71,158 @@ The two that hide best: the error shape and the empty state.
 | Optional | WHERE [feature is present] the [system] SHALL [response] |
 | Unwanted | IF [condition] THEN the [system] SHALL [response] |
 
-One requirement per criterion, with a concrete value - a status code, a field, a bound - never
-"quickly" or "properly". Edge cases are criteria, usually IF/THEN. A backend criterion is a rule with
-examples under it, one of them the strong case: the boundary, or the input where code fitted to the
-obvious sample breaks.
+Each criterion holds one requirement and a concrete value (a status or exit code, a
+field name, a limit) and
+never a word like "quickly" or "properly". Edge cases are criteria too, usually IF/THEN. A backend
+criterion is a rule followed by examples, and one example is the hard case: the boundary, or the input
+that breaks code written to pass only the obvious sample.
 
 ```
-12. IF a coupon has expired THEN checkout SHALL reject it with 422 `coupon_expired`
-    - expired yesterday → 422; expires today at 23:59 → accepted; no expiry date → accepted
+7. IF a download link is older than its lifetime (24 h unless set) THEN the export endpoint SHALL answer 410 `link_expired`
+   - created 25 h ago → 410; created 23 h 59 min ago → file served; lifetime set to never expire → file served
 ```
 
-- **A rule with two or more inputs lists every combination of their states** (absent, empty, same
-  as stored, different, malformed), not the scenarios you can picture. Ask of each cell what a real
-  caller sends; the cell a normal caller hits is often the one nobody listed.
-- **A control owes a gesture**: who acts, which control, what the page shows afterwards.
-- **A design reference binds** unless the user called it inspiration (quote them in `## Sources`).
-  Each screen it draws gets a criterion naming the gesture that reaches it and the frame. Labels it
-  draws are copied character for character. Departing from it - removing, renaming, changing what it
-  draws - is asked, and the answer goes under `## Answers`. A screen with no reference gets outcomes,
-  not layout.
-- **A guarantee that something will not happen points at its mechanism**, or it is a question.
-- **One run must settle it.** A percentile or an uptime is a service target, not a criterion.
-- A criterion you cannot imagine a test for is not ready.
+- **When a rule takes two or more inputs, list every combination of their states** (absent, empty,
+  equal to what is stored, different, malformed), not only the cases that come to mind. For each
+  cell, ask what a real caller actually sends: the cell an ordinary caller lands in is often the one
+  left out.
+- **Every control needs its gesture**: who uses it, which control, and what the page shows next.
+- **A design reference is binding** unless the user called it inspiration (quote them under
+  `## Sources`). Each screen it draws gets a criterion that names the gesture that gets there and the
+  frame. Its labels are copied exactly, character for character. Any departure from it - removing,
+  renaming, drawing something else - is asked, and the reply goes under `## Answers`. A screen without
+  a reference gets outcomes, not a layout.
+- **A promise that something will not happen names what stops it**, or it becomes a question.
+- **One run has to be enough to settle it.** A percentile or an uptime figure is a service target, not
+  a criterion.
+- If you cannot picture the test for a criterion, the criterion is not ready.
 
-Slices: `### S1`, `### S2`... Each is an outcome a user can watch, cut through every layer it needs.
-S1 is the thinnest path a user can walk end to end. "The API" or "the screen" is a layer, not a slice.
+Slices are `### S1`, `### S2` and so on. Each is a result a user can see happen, cut through every
+layer it needs. S1 is the narrowest end-to-end path a user can follow. "Build the API" or "build
+the screen" describes a layer; slices are never layers.
 
-## Shape - the path and what it disturbs
+## Shape: the path and what it touches
 
-Open with one sentence on what this reuses instead of duplicating, and one on where the rules that
-change an outcome run - in a layer the repo's tests reach. Filtering, searching, sorting and
-counting are rules.
+Start with one sentence on what the change reuses rather than copies, and one on where the rules that
+decide an outcome live, which must be a layer covered by the repo's tests. Filtering, searching, sorting and counting
+count as rules.
 
-- **The data shape first**: the entities this reads or writes and the structure that organises them.
-- **The path**: one numbered line per hop - what enters, which module it crosses, what it hands on,
-  what persists or goes out. Mark each module `(exists)`, `(door <n>)` or `(new)`.
-  `single module - <name>` is complete.
-- **A drawing only when the path branches, fans out, hands off to a queue or job, or something moves
-  through states**: a mermaid `flowchart` or `sequenceDiagram` numbered like the list, and a
-  `stateDiagram-v2` with every state the owner can put an entity in, including the ones another
-  system triggers (removed, cancelled, refunded).
-- **Changes underneath**: a table of what already exists and changes - a term that changes meaning,
-  stored data (backfill, migrate on read, nothing), each reader that will see the new data, and
-  each piece of shared code (a method, a schema, a serializer, a job argument) with every caller
-  found by a search. Each reader and caller gets a criterion or an `Out of scope` row.
-  `none - nothing existing changes` is complete; a missing row is a search nobody ran.
+- **Data shape before anything else**: which entities this reads or writes, and the structure that
+  holds them together.
+- **The path**: a numbered line for each hop - what comes in, which module it passes through, what it
+  passes on, what is stored or sent out. Tag every module `(exists)`, `(door <n>)` or `(new)`.
+  `single module - <name>` is a complete answer.
+- **Draw it only when the path branches, fans out, hands work to a queue or job, or moves something
+  through states**: a mermaid `flowchart` or `sequenceDiagram` numbered to match the list, and a
+  `stateDiagram-v2` showing every state an owner can put an entity in, including those another
+  system sets (removed, cancelled, refunded).
+- **Changes underneath**: a table of existing things that change - a term whose meaning shifts,
+  stored data (backfilled, migrated on read, or left alone), every reader that will meet the new
+  data, and every piece of shared code (a method, a schema, a serializer, a job argument) with each
+  caller a search turned up. Each reader and each caller ends up in a criterion or in an `Out of
+  scope` row. Writing `none - nothing existing changes` is a complete answer; a row that is missing is a search no one
+  ran.
 
 ## Surface
 
-Each route this adds or whose signature changes: route, in, out, statuses including what a caller
-who may not call gets, and who may call it. A GraphQL operation is `` `POST /graphql` mutation
-`<name>` ``. The build probes every row (build.md). `None - nothing consumed outside` is complete.
+One row per route this adds or whose signature changes: the route, what goes in, what comes out, the
+statuses (including what a caller who may not call it receives), and who may call it. Write a
+GraphQL operation as `` `POST /graphql` mutation `<name>` ``. The build calls every row (build.md).
+`None - nothing consumed outside` is a complete answer.
 
-## Landing - the one-way doors
+## Landing: decisions that are hard to undo
 
-A door is one-way when reversing it costs more than a refactor: a persisted schema, a new stored key
-or value format, a contract someone consumes, a new dependency, a backfill, a pattern the codebase
-does not have yet. Each row gives the literal shape the next person copies and the alternative
-rejected, with the property that disqualified it. `None - <why>` is complete. A door that reaches
-past this feature also goes in `.specs/STATE.md` `## Decisions` (SKILL.md, Decisions).
+Call it a one-way door when backing it out would cost more than refactoring: a schema that gets
+persisted, a new stored key or a new format for a stored value, a contract something else consumes, an
+added dependency, a backfill, a pattern new to the codebase. Each row shows the exact shape the next person will copy and the alternative you
+turned down, with the property that ruled it out. `None - <why>` is a complete answer. A door whose
+effect reaches beyond this feature also goes into `## Decisions` in `.specs/STATE.md` (SKILL.md,
+Decisions).
 
 ## Out of scope
 
-Each row names the criterion it was tested against, read literally. "It never did that before"
-compares against the old code, not the criterion; a criterion's domain is its full domain (every
-endpoint, every caller, every outcome it names).
+Each row names the criterion it was checked against, read word for word. "It never did that before"
+measures against the old code, not against the criterion; a criterion covers its whole domain - every
+endpoint, every caller, every outcome it mentions.
 
-## Before presenting
+## Before you present it
 
-Run `validate_plan.py <feature>`. Then read the request again, one sentence at a time: each one lands
-on a criterion, an `Out of scope` row or a question. A sentence that lands nowhere is the requirement
-that goes missing.
+Run `validate_plan.py <feature>`. Then reread the request one sentence at a time: each sentence must
+map to a criterion, to a row under `Out of scope`, or to a question. Whatever sentence maps to nothing
+is the requirement that goes missing later.
 
 ## Break the plan
 
-Every M/L plan is broken before the user reads it.
-Start a fresh sub-agent - never yourself - with this prompt, filled in, nothing of your own added:
+Every M/L plan is attacked before the user sees it. Give a new sub-agent - never yourself - this brief,
+with the brackets filled and nothing of yours added:
 
 ```
-Try to BREAK a feature plan before it is built. Someone else wrote it for <repository path>
-(branch <branch>); it is not approved. The user's request is quoted at the end and the plan is
-.specs/features/<feature>/plan.md. Read both, and the code the plan names.
+Your task is to BREAK a feature plan before anyone builds it. It was written by someone else for
+<repository path> (branch <branch>) and has not been approved. The plan sits at .specs/features/<feature>/plan.md
+and the user's request closes this brief. Read the two of them, then the code the plan refers to.
 
-Find how, built exactly as written, it would harm a user, the business or a third party, or fail
-to deliver what the request asks. Look hardest at:
-- a third-party behaviour nobody verified, or one that changes in a state the plan did not draw;
-- a `(must never)` criterion whose guard does not hold on every path, or a harm nobody listed;
-- running it: stopped mid-run, restarted, two copies at once, the first run's volume, a shared
-  token or rate limit it can starve;
-- existing code the plan changes and a caller it does not name;
-- an `Out of scope` row that a criterion, read literally, still covers.
+Work out how the feature, built exactly as the plan says, would hurt a user, the business or a third
+party, or would not deliver what the request asks. Push hardest on:
+- third-party behaviour that nobody verified, or that behaves differently in a state the plan never
+  drew;
+- a `(must never)` criterion whose guard fails on some path, or a harm that is missing from the list;
+- the feature in operation: stopped partway, restarted, run as two copies at once, facing the first
+  run's volume, starving a shared token or rate limit;
+- existing code the plan modifies, and callers of it the plan does not mention;
+- an `Out of scope` row that a criterion, read word for word, still covers.
 
-Return ONLY critical findings (harm to a user, data lost, access granted or removed wrongly, a
-one-way door shut the wrong way, the request not delivered) or high ones (a promised outcome that
-fails in a plausible case). No nits, no style, no "add tests". For each: the scenario step by step,
-the plan line it breaks, and the evidence - file:line, the doc, or what you ran. "Nothing critical"
-is a valid answer.
+Report ONLY critical findings (a user harmed, data lost, access granted or revoked wrongly, a one-way
+door closed the wrong way, the request not met) and high ones (a promised outcome that fails in a
+realistic case). Skip nits, style and "add tests". Every finding needs three things: how it unfolds,
+in steps; which plan line it defeats; and your evidence (file:line, a document, or something you ran).
+"Nothing critical" is an acceptable answer.
 
-Change nothing: no file, no commit, no write to any external system. Reply with
-`critical: <n>, high: <n>` on the first line, then the findings.
+Do not change anything: no files, no commits, no writes to any outside system. Begin your reply with
+the line `critical: <n>, high: <n>`, then list the findings.
 
 The user's request:
 <verbatim>
 ```
 
-Each critical finding changes the plan or becomes a question asked with the others; a high one does
-the same or stays with your reason on the line. One round, never a second. Record it:
+A critical finding either changes the plan or joins the questions for the user. A high one is handled
+the same way, or kept as it is with your reason on the line. There is one round, never a second. Record it as
 `**Break the plan:** round 1 - critical: <n>, high: <n> - <what changed>`.
 
-## Then stop
+## Stop
 
-Present the plan with the questions and stop. Name the Shape, each door with a live alternative,
-anything that changes existing data or a consumed contract, and what the break round changed. When
-the user approves, write `**Approved**: <YYYY-MM-DD> - user: "<their words>"` under the title - never
-one they did not give, and never an answer quoted as the approval.
+Present the plan with its questions and stop. Call out the Shape, every door that has a real
+alternative, any change to data already stored or to a contract something else consumes, and what the break
+round changed. Once the user says yes, add
+`**Approved**: <YYYY-MM-DD> - user: "<their words>"` below the title. Never write an approval they did not give, and never quote an answer as the approval.
 
-A request that arrives after the approval is a plan change: its criterion goes in, and its words go
-under `## Answers` marked `(mid-build)`, before its code.
+A request that comes in after approval changes the plan: add its criterion and put its words under
+`## Answers` marked `(mid-build)` before writing its code.
 
 ## Template: `.specs/features/<feature>/plan.md`
 
 `````markdown
 # <Feature>
 
-**Approved**: <YYYY-MM-DD - user: "their words", written when they approve>
+**Approved**: <YYYY-MM-DD - user: "their words", added when they approve>
 **Break the plan:** <round 1 - critical: n, high: n - what changed>
-**Walked:** <written before Validate - each screen used and what it showed; each route probed: request, caller, status, what came back>
-**Review:** <written when the fresh review is sent - sent at <short hash>>
-**Fix pass:** <done - what it changed, or no changes needed>
+**Walked:** <added before Validate - each screen used and what it showed; each call made: request, caller, status, response>
+**Review:** <added when the fresh review goes out - sent at <short hash>>
+**Fix pass:** <done - the changes it made, or none needed>
 
 ## Problem
 
-<What is true today, who pays, what it costs; the evidence or "none given".>
+<What is true now, who bears it, what it costs; the evidence, or "none given".>
 
-<What is different for a user when this ships.>
+<What changes for a user once this ships.>
 
 ## Shape
 
 <What this reuses. Where the rules run.>
 
-Data: <entities and the structure that organises them; New: <what this adds> or nothing - read only>
+Data: <the entities and the structure that holds them; New: <what this adds>, or nothing - read only>
 
-1. <what enters> -> `<Module>` (exists) - <what it decides, what it hands on>
-2. `<Module>` (door 1) - persists `<Entity>`
+1. <what comes in> -> `<Module>` (exists) - <what it decides, what it passes on>
+2. `<Module>` (door 1) - stores `<Entity>`
 
 **Changes underneath**
 
@@ -223,33 +234,33 @@ Data: <entities and the structure that organises them; New: <what this adds> or 
 
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
-| `<METHOD> /<path>` | `<field>` | `<field>` | `<code>`, `<denied code>` | <who, and what the rest get> |
+| `<METHOD> /<path>` | `<field>` | `<field>` | `<code>`, `<denied code>` | <who may call, and what everyone else gets> |
 
 ## Landing
 
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
-| <what> | <the literal a reader copies> | <the option, and what disqualified it> |
+| <what> | <the exact shape a reader will copy> | <the option, and what ruled it out> |
 
 ## Criteria
 
-### S1: <the outcome someone can watch>
+### S1: <the result someone can see happen>
 
-1. WHEN <trigger> THEN the system SHALL <outcome with the concrete value>
+1. WHEN <trigger> THEN the system SHALL <outcome, with its concrete value>
 2. IF <condition> THEN the system SHALL <response> (must never)
-   - <example> → <result>; <the strong case> → <result>
+   - <example> → <result>; <the hard case> → <result>
 
 ## Out of scope
 
 | Excluded | Why | Tested against |
 | --- | --- | --- |
-| <capability> | <reason> | criterion <n>, read literally |
+| <capability> | <reason> | criterion <n>, read word for word |
 
 ## Answers
 
-- Q1 <the question, in a few words>: "<the reply, verbatim>" - criteria <n> / Out of scope / AD-NNN
+- Q1 <the question, briefly>: "<the reply, word for word>" - criteria <n> / Out of scope / AD-NNN
 
-**Open questions:** <none, or each one still waiting>
+**Open questions:** <none, or each one still open>
 
 ## Sources
 

@@ -6,9 +6,8 @@ A Claude Code plugin that takes one change, from a ticket or a plain request, to
 stops where a human has to decide and an independent check before anything is called done.
 
 > **An experiment.** `ship` started as my test of merging two skills I already rely on, tlc-spec-lean
-> (plan, build, a fresh reviewer) and the-judge (evidence-first review), into one flow. Since 0.11.0
-> sail owns the plan, build and review stages, adapted from tlc-spec-lean after an audit of what held
-> up in real runs. It is guided by principles
+> (plan, build, a fresh reviewer) and the-judge (evidence-first review), into one flow. Since 0.14.0
+> sail's plan, build and review stages are its own, written from what held up in real runs. It is guided by principles
 > borrowed from pstack's poteto-mode (goal first, lean code, prove it works, evidence-labelled
 > replies). I think they connect well and fit how I work day to day. It is shaped by that work, not
 > meant as a general tool, and it changes as I learn what holds up. Credit goes to their authors;
@@ -84,8 +83,8 @@ from your `CLAUDE.md` or memory.
 
 **Follow-ups are the exception.** Every finding, nits and review notes included, is fixed in the PR in
 its own commit and recorded as `assumed:`. It becomes a follow-up only when the fix is bigger than S,
-another open ticket owns it, or it sits in a file the diff does not touch and is not another copy of
-the defect the request fixes. Follow-ups go to the tracker only after you agree.
+another open ticket owns it, or it sits outside what the change touches: not in the diff, not in code
+the changed behaviour runs through, and not another copy of the defect the request fixes. Follow-ups go to the tracker only after you agree.
 
 **One ticket, one PR.** Splitting a change into several PRs, or stacking it on another PR's branch, is
 asked as its own question with its cost, never approved inside a plan's "ok". When the scope grows
@@ -100,7 +99,8 @@ commits.
   test behaviour rather than implementation, guard at boundaries, attack a premise that keeps
   failing, and prove it works on the real artifact.
 - **Say where the run is.** From Validate on, every message that ends a turn opens with the stage,
-  the PR link and the one next action, and who owns it.
+  the PR link and the one next action, and who owns it. With a PR open, the line also says whether the
+  PR's title and body still hold, so they are checked every turn, not only after a push.
 - **Evidence-labelled replies.** Every claim a decision or the report rests on is marked measured,
   inferred or guess.
 - **State on disk.** Goal, size, base, stage, the PR link, each gate's result and every `assumed:` call live in
@@ -142,7 +142,7 @@ claude plugin update ship@bzenky
 └── icon.png           # rendered from assets/icon.svg
 agents/verifier.md
 skills/
-├── sail/              # the flow; references/ plan, build, review (adapted from tlc-spec-lean, CC-BY-4.0) and principles/ (pstack, MIT); scripts/
+├── sail/              # the flow; references/ plan, build, review and principles/ (pstack, MIT); scripts/
 └── the-judge/         # bundled, CC-BY-4.0, see NOTICE.md
 assets/icon.svg
 NOTICE.md              # third-party credits and changes
@@ -150,21 +150,21 @@ NOTICE.md              # third-party credits and changes
 
 ## Credits
 
-`ship` bundles one skill, adapts a second and borrows ideas from a third. Details, versions and changes are in
+`ship` bundles one skill, borrows ideas from a second and was first inspired by a third. Details, versions and changes are in
 [NOTICE.md](NOTICE.md).
 
-- **tlc-spec-lean** by [Tech Leads Club](https://github.com/tech-leads-club) (CC-BY-4.0), derived
-  from tlc-spec-driven by Felipe Rodrigues. Sail's plan, build and review stages are adapted from it.
 - **the-judge** by [Felipe Rodrigues](https://github.com/felipfr) (CC-BY-4.0).
 - **poteto-mode** from [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan
   (MIT). Ten of its principle files are bundled as Sail references; the goal-first,
   evidence-labelled, cite-the-principle and candour habits are adapted from poteto-mode.
+- Sail's plan, build and review stages were inspired by **tlc-spec-lean** by
+  [Tech Leads Club](https://github.com/tech-leads-club).
 
 The bundled the-judge doesn't auto-trigger, so it doesn't compete with a copy you already have; run
 it by name (`/ship:the-judge`) or through `/ship:sail`.
 
 ## License
 
-[MIT](LICENSE), except `skills/the-judge/` and the files NOTICE.md lists as adapted from
-tlc-spec-lean, which keep their authors' [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) license, and
+[MIT](LICENSE), except `skills/the-judge/`, which keeps its author's
+[CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) license, and
 `skills/sail/references/principles/`, which keeps pstack's MIT notice.

@@ -2,20 +2,20 @@
 """
 validate_plan.py - the structural check of an M/L plan.md, run before it is presented and after the
 break round. It catches what makes a plan lie rather than inform; whether the plan is right stays the
-author's and the user's (references/plan.md, Before presenting).
+author's and the user's (references/plan.md, Before you present it).
 
   ERROR  a required section is missing: Problem, Shape, Surface, Landing, Criteria, Out of scope,
          Answers
-  ERROR  Problem, Shape, Surface or Landing is empty (each has a one-line `None - <why>` answer)
+  ERROR  Problem, Shape, Surface or Landing is empty (an empty one still says `None - <why>`)
   ERROR  no `### S1` slice, or a numbered criterion with no SHALL
-  ERROR  a Landing row with no literal shape or no rejected alternative
+  ERROR  a Landing row missing the exact shape or the option turned down
   ERROR  a Surface row with no status code, or one whose Who is not `anyone` and whose Status names
          no code for a caller who may not (3xx, 401, 403, 404)
   ERROR  an Out of scope row that names no criterion it was tested against
   ERROR  the `**Break the plan:**` line is not filled
   ERROR  an `**Approved**:` line that is filled but has no date and no quoted user words
   ERROR  the plan is approved while `**Open questions:**` still lists one
-  WARN   a criterion carries a vague word instead of a concrete value
+  WARN   a criterion uses a fuzzy word where a concrete value belongs
 
 Usage:
   python3 <sail-dir>/scripts/validate_plan.py <feature> [--root DIR]

@@ -1,93 +1,110 @@
 """
-specs.py - reads the run lines Sail keeps in plan.md (M/L) and request.md (S).
+specs.py - parsing helpers for the run lines Sail keeps in plan.md (M/L) and request.md (S).
 
-Shared by sail_next.py, check_commit.py and validate_plan.py. Standard library only.
+Imported by sail_next.py and validate_plan.py. Standard library only.
 """
 
+import pathlib
 import re
 
-APPROVED_RE = re.compile(
-    r"^\**\s*Approved\s*\**\s*:\s*\**\s*\d{4}-\d{2}-\d{2}\b.*\buser\s*:\s*[\"“][^\"”]*\S[^\"”]*[\"”]",
-    re.IGNORECASE)
-REVIEW_SENT_RE = re.compile(r"^\**\s*Review\s*:?\s*\**\s*:?\s*sent at\s+`?([0-9a-f]{4,40})`?", re.IGNORECASE)
-FIX_DONE_RE = re.compile(r"^\**\s*Fix pass\s*:?\s*\**\s*:?\s*done\b", re.IGNORECASE)
-WALKED_RE = re.compile(r"^\**\s*Walked\s*:?\s*\**\s*:?\s*", re.IGNORECASE)
-CRITERION_RE = re.compile(r"^\s*\d+\.\s+(.*)$")
-ROUTE_RE = re.compile(r"(/[A-Za-z0-9_\-/:{}.]*)")
-GRAPHQL_OP_RE = re.compile(r"\b(?:query|mutation|subscription)\s+`?([A-Za-z_]\w*)", re.IGNORECASE)
-PLACEHOLDER_RE = re.compile(r"^\s*[\[<].+[\]>]\s*$")
-SCREEN_RE = re.compile(
-    r"\bSHALL\s+(?:NOT\s+)?(?:show|display|render|hide|list|highlight|enable|disable|focus|open|navigate)\b"
-    r"|\bWHEN\b[^,]*?\b(?:clicks?|taps?|selects?|chooses?|drags?|drops?|hovers?|scrolls?|presses?|types?|toggles?)\b"
-    r"|\b(?:page|screen|modal|dialog|button|dropdown|tooltip|toast|sidebar)s?\b",
-    re.IGNORECASE)
-EMPTY_VALUES = ("none", "n/a", "-", "tbd", "")
+_IC = re.IGNORECASE
+_DATE = r"\d{4}-\d{2}-\d{2}"
+_QUOTED = r"[\"“][^\"”]*\S[^\"”]*[\"”]"
+_HEADING = re.compile(r"^#{1,2}\s+(\S.*)$")
+
+
+def _label(name):
+    """Prefix of a run line, written `**Name:**`, `**Name**:` or `Name:`."""
+    return r"^\**\s*" + name + r"\s*:?\s*\**\s*:?\s*"
+
+
+APPROVED_RE = re.compile(r"^\**\s*Approved\s*\**\s*:\s*\**\s*" + _DATE + r"\b.*\buser\s*:\s*" + _QUOTED, _IC)
+REVIEW_SENT_RE = re.compile(_label("Review") + r"sent at\s+`?([0-9a-f]{4,40})`?", _IC)
+FIX_DONE_RE = re.compile(_label("Fix pass") + r"done\b", _IC)
+
+_NUMBERED = re.compile(r"^\s*\d+\.\s+(.*)$")
+_PATH = re.compile(r"(/[A-Za-z0-9_\-/:{}.]*)")
+_OPERATION = re.compile(r"\b(?:mutation|query|subscription)\s+`?([A-Za-z_]\w*)", _IC)
+_TEMPLATE_CELL = re.compile(r"^\s*[\[<].+[\]>]\s*$")
+
+_SCREEN_VERBS = "disable display enable focus hide highlight list navigate open render show"
+_GESTURES = "chooses? clicks? drags? drops? hovers? presses? scrolls? selects? taps? toggles? types?"
+_WIDGETS = "button dialog dropdown modal page screen sidebar toast tooltip"
+_SCREEN = re.compile("|".join((
+    r"\bSHALL\s+(?:NOT\s+)?(?:" + _SCREEN_VERBS.replace(" ", "|") + r")\b",
+    r"\bWHEN\b[^,]*?\b(?:" + _GESTURES.replace(" ", "|") + r")\b",
+    r"\b(?:" + _WIDGETS.replace(" ", "|") + r")s?\b",
+)), _IC)
+_BLANK = {"", "-", "n/a", "none", "tbd"}
 
 
 def read_lines(path):
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return [ln.strip() for ln in f]
+    text = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
+    return [line.strip() for line in text.splitlines()]
 
 
 def strip_fences(lines):
-    out, fenced = [], False
-    for ln in lines:
-        if ln.startswith("```"):
-            fenced = not fenced
-            continue
-        if not fenced:
-            out.append(ln)
-    return out
+    """`lines` without fenced code blocks or their ``` markers."""
+    kept, in_code = [], False
+    for line in lines:
+        if line.startswith("```"):
+            in_code = not in_code
+        elif not in_code:
+            kept.append(line)
+    return kept
 
 
 def section(lines, name):
-    """Lines under a `#`/`##` heading named `name`, up to the next `#`/`##` heading."""
-    out, inside = [], False
-    for s in lines:
-        if re.match(r"^#{1,2}\s+\S", s):
-            inside = re.match(r"^#{1,2}\s+" + re.escape(name) + r"\b", s, re.IGNORECASE) is not None
-            continue
-        if inside:
-            out.append(s)
-    return out
+    """The body of the `#` or `##` heading called `name`, stopping at the next such heading."""
+    wanted = re.compile(re.escape(name) + r"\b", _IC)
+    body, current = [], False
+    for line in lines:
+        heading = _HEADING.match(line)
+        if heading:
+            current = wanted.match(heading.group(1)) is not None
+        elif current:
+            body.append(line)
+    return body
 
 
 def headings(lines):
-    return {re.sub(r"^#{1,2}\s+", "", s).split(" - ")[0].strip().lower()
-            for s in lines if re.match(r"^#{1,2}\s+\S", s)}
+    names = set()
+    for line in lines:
+        heading = _HEADING.match(line)
+        if heading:
+            names.add(heading.group(1).split(" - ")[0].strip().lower())
+    return names
 
 
 def criteria(lines):
-    return [m.group(1) for m in map(CRITERION_RE.match, section(lines, "Criteria")) if m]
+    found = (_NUMBERED.match(line) for line in section(lines, "Criteria"))
+    return [m.group(1) for m in found if m]
 
 
 def table_rows(lines):
-    """Body rows of the first markdown table in `lines`, as lists of cells."""
-    rows = []
-    for s in lines:
-        if not s.startswith("|"):
-            if rows:
-                break
-            continue
-        cells = [c.strip() for c in s.strip("|").split("|")]
-        if all(set(c) <= set("-: ") for c in cells):
-            continue
-        rows.append(cells)
-    return rows[1:]
+    """Cells of each body row in the first markdown table of `lines` (header and rule dropped)."""
+    table = []
+    for line in lines:
+        if line.startswith("|"):
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            if not all(set(cell) <= set("-: ") for cell in cells):
+                table.append(cells)
+        elif table:
+            break
+    return table[1:]
 
 
 def line_value(lines, label):
-    """Text after `**<label>:**` / `**<label>**:`, or None when the line is absent."""
-    pat = re.compile(r"^\**\s*" + re.escape(label) + r"\s*:?\s*\**\s*:?\s*(.*)$", re.IGNORECASE)
-    for s in lines:
-        m = pat.match(s)
-        if m:
-            return m.group(1).strip(" *")
-    return None
+    """What follows `**<label>:**` (or `**<label>**:`), or None when no line carries the label."""
+    pattern = re.compile(_label(re.escape(label)) + r"(.*)$", _IC)
+    hit = next((m for m in map(pattern.match, lines) if m), None)
+    return hit.group(1).strip(" *") if hit else None
 
 
 def filled(value):
-    return bool(value) and not value.startswith(("<", "[")) and value.lower().rstrip(".") not in EMPTY_VALUES
+    if not value or value.startswith(("<", "[")):
+        return False
+    return value.lower().rstrip(".") not in _BLANK
 
 
 def walked(lines):
@@ -95,21 +112,21 @@ def walked(lines):
 
 
 def routes(lines):
-    """Each route `## Surface` names: the GraphQL operation when the row names one, else the path."""
-    out = []
-    for cells in table_rows(section(lines, "Surface")):
-        first = cells[0] if cells else ""
-        if not first or PLACEHOLDER_RE.match(first):
+    """Per `## Surface` row: its GraphQL operation name if it has one, otherwise its path."""
+    named = []
+    for row in table_rows(section(lines, "Surface")):
+        cell = row[0] if row else ""
+        if not cell or _TEMPLATE_CELL.match(cell):
             continue
-        m = GRAPHQL_OP_RE.search(first) or ROUTE_RE.search(first)
-        if m:
-            out.append(m.group(1))
-    return out
+        hit = _OPERATION.search(cell) or _PATH.search(cell)
+        if hit:
+            named.append(hit.group(1))
+    return named
 
 
 def has_screen(lines):
-    return any(SCREEN_RE.search(c) for c in criteria(lines))
+    return any(_SCREEN.search(text) for text in criteria(lines))
 
 
 def owes_walk(lines):
-    return has_screen(lines) or bool(routes(lines))
+    return bool(routes(lines)) or has_screen(lines)
