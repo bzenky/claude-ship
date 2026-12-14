@@ -39,7 +39,7 @@ for the full ceremony:
 
 | Size | When | Plan | Validate |
 | --- | --- | --- | --- |
-| XS | config, copy, a one-liner | the goal statement | project tests for touched files + `/code-review low` |
+| XS | config, copy, a one-liner | the goal statement | project tests for touched files + `/code-review low` in a fresh sub-agent |
 | S | roughly under 3 files, no hard-to-reverse decision | the request and its assumed decisions in `request.md`, no plan | full gate without the fresh reviewer |
 | M/L | anything bigger, or any one-way door: a migration, a public API, or a stored shape (a new optional key included) | full plan with criteria | full gate |
 
@@ -56,15 +56,17 @@ or a change that would ship as more than one PR. Say `careful` in the request to
 (harm to a user, data lost, the request not delivered) before the approval stop; what it finds changes
 the plan or becomes a question.
 
-**The full gate**, in order, each step on the code the previous one left:
+**The full gate**, in order, each step on the code the previous one left. Every review pass runs in
+a fresh sub-agent, never a fork of the session that wrote the code, so the author's reasoning can't
+steer it:
 
 0. Rebase onto the base branch. The change has run live during the build: each screen opened and
    used, and each added or changed route probed against the local app as an allowed and a refused
    caller, on the `**Walked:**` line.
 1. Tests that observe shared output run when the diff changes something many callers share.
 2. M/L: a fresh sub-agent reviews the build against the request and the user's answers, then one fix pass.
-3. `/code-review medium` for correctness bugs (`high` for money, auth, migrations, data).
-4. `the-judge` over the local branch, results in chat only, never posted.
+3. `/code-review medium` for correctness bugs, in a fresh sub-agent (`high` for money, auth, migrations, data).
+4. `the-judge` over the local branch in a fresh sub-agent, results in chat only, never posted.
 5. One `ship:verifier` subagent refutes the judge's findings and hunts for missed blockers.
 6. Fixes, then at most one more scoped verifier round; the repo's test, build and lint commands pass.
 7. The project's security gate when the diff as it stands needs it, and any steps your `CLAUDE.md` or

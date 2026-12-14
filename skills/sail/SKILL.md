@@ -80,8 +80,11 @@ These hold in every stage, even when no reference is read.
 4. **What a person or a caller reaches is used live before Validate.** A screen is opened and used;
    each route is probed as a caller it allows and one it refuses, on the running app with its real
    config, auth and data. Both go on the `**Walked:**` line.
-5. **Reviewers never wrote the code**: the fresh reviewer, the judge's subagent and the verifier are
-   each a new sub-agent with a fixed brief, and nothing of the author's reasoning is added to it.
+5. **Reviewers never wrote the code**: the fresh reviewer, code-review, the judge and the verifier
+   each run in a new sub-agent with a fixed brief, and nothing of the author's reasoning is added to
+   it. Never a fork: a fork inherits the conversation that wrote the code. With no sub-agent
+   available, run the brief in a new session or give it to the user, and say which; never in the
+   thread that wrote the code.
 6. **The files hold the run; the chat does not survive a compaction.** `sail.md`, `plan.md` or
    `request.md`, and `.specs/STATE.md` hold every answer, decision and run line in the turn it
    happens. After a compaction or in a new session, re-read this file and the current stage's
@@ -265,7 +268,8 @@ the steps and the exact requests and say so on the line.
 ## 3. Validate
 
 **XS:** run the project's tests for the touched files, plus the shared-output search in step 1 below
-if the change touches shared code, then `/code-review low` (chat only). If the
+if the change touches shared code, then `/code-review low` in a new sub-agent with step 3's brief
+(chat only). If the
 change reaches a screen or a route, look at it in the running app or send it one request, and say
 what came back; no file, no gate. Fix real bugs, then go to PR. The review bot on the PR is the
 backstop.
@@ -285,11 +289,21 @@ backstop.
    a fresh sub-agent with its fixed prompt. Add nothing to that prompt, not the goal and not your
    notes; its independence is the point. Then its one fix pass, the `**Fix pass:**` line, and its
    commit. S has no fresh reviewer: the judge's brief carries `request.md` as the spec instead (step 4).
-3. `/code-review medium <branch>`, no `--comment`, no `--fix`. Use `high` only for money, auth,
+3. `/code-review medium <branch>` in a new sub-agent (rule 5). Use `high` only for money, auth,
    migrations or data. The tree is clean by now, so its default target, the current diff, may be
-   empty: name the branch, and check that the files it reviewed match
-   `git diff --stat <base>...HEAD`. Fix real bugs, in commits.
-4. `the-judge` over the local branch, in one subagent so its file reads stay out of the main context.
+   empty: the brief names the branch. Its brief is this template and nothing else:
+
+   ```
+   Goal: <sail.md's goal: line, verbatim>
+   Repo: <path>   Branch: <branch>   Base: <base>
+   Run `/code-review medium <branch>` with no `--comment` and no `--fix`, and edit nothing.
+   Check that the files it reviewed match `git diff --stat <base>...HEAD`, and say if they don't.
+   Return only the findings: severity, claim, file:line, evidence.
+   ```
+
+   Fix real bugs, in commits.
+4. `the-judge` over the local branch, in one new sub-agent (rule 5), so its file reads stay out of
+   the main context and none of the build's reasoning reaches it.
    The subagent reads `<skills>/the-judge/SKILL.md` by path, edits nothing, spawns no subagents (it
    runs the-judge's Step 3 passes one after another, as the-judge allows), and returns only the summary and the findings table (ID, severity, claim, file:line, evidence). Its
    brief, after the goal line, carries these overrides: there is no PR yet, so replace Step 0's `gh`
@@ -298,7 +312,7 @@ backstop.
    relative to the-judge's folder, not the project); write no `findings.json`; skip the Gate and Post
    steps. For S, the brief also names `.specs/features/<feature>/request.md` as the spec: check each
    sentence of the request and each `assumed:` decision against the diff. Show the returned findings in the chat. They never go on any PR, not even later; it is the
-   user's private check. Without subagents, run it in the main thread with the same overrides.
+   user's private check. Without subagents, follow rule 5's fallback with the same brief.
 5. One `ship:verifier` subagent at the same `HEAD`. Its brief is this template
    and nothing else: no summary of the build, no judge reasoning, no hint of where to look.
 
