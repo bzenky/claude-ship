@@ -370,6 +370,13 @@ one answer covers the push and the tickets. Then:
 - Code the diff deletes that talked to a third party or looked like glue gets one line in the
   template's notes section: why it existed (the commit that added it) and the evidence that it is no
   longer needed (references/build.md, Code).
+- Every known defect or edge case the run left as it is goes in the notes section, one line each with
+  the reason and who decided: a plan's Out of scope line, an `## Answers` choice to keep today's
+  behaviour, an `assumed:` line, a refuted or deferred finding. A reviewer who finds it on their own
+  reads it as a miss.
+- Each claim in the body (a rule, a scenario marked as covered or green) reaches only as far as the
+  criteria and the tests behind it. Before opening, and on each later body update, read every claim
+  against them and narrow any that says more.
 
 List follow-ups (out-of-scope findings, residual risks) in the final report. Raise them in the tracker
 only after the user agrees, and never add scope to a ticket that is already in review, test or done:
