@@ -159,7 +159,11 @@ of these holds:
 
 A fix that needs a one-way door is a stop, not a follow-up. "Pre-existing", "outside the ticket",
 "a nit" or "kept as a note" never keeps a finding out on its own: the reader of the PR sees the
-component, not the blame. A finding you judge wrong is refuted with its evidence, not deferred.
+component, not the blame, and a reviewer will ask for the fix anyway. A finding that needs a product
+call never stays out silently: when a wrong guess is cheap to undo, take the recommendation as an
+`assumed:` line and fix it (M/L asks it in the push question); when it is not, ask it, and only the
+user's answer keeps it out, as a note that names them. A finding you judge wrong is refuted with its
+evidence, not deferred.
 Write each follow-up as `follow-up: <finding> - <size> - <a, b or c: why>`. Raise it in the tracker
 only after the user agrees. The fresh reviewer's notes count as findings: its one fix pass leaves
 them alone, so fix them after that pass is committed, with the findings of Validate steps 3-6.
@@ -373,7 +377,8 @@ one answer covers the push and the tickets. Then:
 - Every known defect or edge case the run left as it is goes in the notes section, one line each with
   the reason and who decided: a plan's Out of scope line, an `## Answers` choice to keep today's
   behaviour, an `assumed:` line, a refuted or deferred finding. A reviewer who finds it on their own
-  reads it as a miss.
+  reads it as a miss. The notes record what was decided, never a way out of a fix: a finding the
+  follow-ups rule says to fix in this PR is fixed before the PR opens, not listed here.
 - Each claim in the body (a rule, a scenario marked as covered or green) reaches only as far as the
   criteria and the tests behind it. Before opening, and on each later body update, read every claim
   against them and narrow any that says more.
