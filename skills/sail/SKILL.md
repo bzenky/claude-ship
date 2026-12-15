@@ -413,6 +413,10 @@ the status line (rule 7) this turn opens with. Then:
   as in Validate step 7, so the verified range ends at the commit you push. These rounds answer new
   comments, so they do not count toward Validate's two. Write each as a `gate:` line. A fix bigger
   than S, or one that opens a one-way door, is a stop.
+- **New scope is not a Dock fix.** Work that adds a criterion the goal does not state, or reaches a
+  screen, route or job the diff did not touch, is a scope amendment even when the user approves it
+  here and it is XS: leave Dock and follow `## Scope amendment` below. The loop above is only for
+  fixes inside the scope the goal already states.
 
 Then push (no stop while the PR is a draft), re-trigger the review bot as the project says, and update
 the Handoff. Update the PR's title and body whenever what they say is no longer true: after a push,
@@ -429,7 +433,8 @@ further push is a stop. Run `sail_next.py --stage done` when the PR is merged or
 When the scope grows after the plan was approved (new criteria, another ticket's work or a planned
 second PR folded in, a review comment that asks for more), the run goes back. M/L: `--stage plan`,
 the new criteria and their questions, and the user's approval. S: `--stage build` with the new
-`assumed:` lines in `request.md`. Then every stage runs again from there, scoped to the new commits:
+`assumed:` lines in `request.md`. In both, rewrite `sail.md`'s `goal:` line to cover the new scope
+before any brief quotes it. Then every stage runs again from there, scoped to the new commits:
 the walk for any new screen or route, the gates of Validate, the security gate and the project's
 steps before ready, decided again for the diff as it now stands. Evidence recorded before the
 amendment that no longer shows what the PR does is recorded again.
