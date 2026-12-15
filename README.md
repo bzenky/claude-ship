@@ -81,17 +81,23 @@ later runs show which gates earn their cost.
 rest, fixes failing checks caused by the diff, updates the branch when the base moves, pushes, keeps
 the PR description current and re-triggers your review bot. It stops at "mark it ready?" once the bot
 gives its done signal, every check is green and the project's steps before ready have run. The bot's trigger, re-trigger and done signal come
-from your `CLAUDE.md` or memory.
+from your `CLAUDE.md` or memory. Dock only fixes within the scope the goal states: a new criterion, or
+a screen, route or job the diff didn't touch, goes back through the scope amendment, even when it is
+XS and you approve it in Dock.
 
 **Follow-ups are the exception.** Every finding, nits and review notes included, is fixed in the PR in
 its own commit and recorded as `assumed:`. It becomes a follow-up only when the fix is bigger than S,
 another open ticket owns it, or it sits outside what the change touches: not in the diff, not in code
-the changed behaviour runs through, and not another copy of the defect the request fixes. Follow-ups go to the tracker only after you agree.
+the changed behaviour runs through, and not another copy of the defect the request fixes. "Pre-existing"
+never keeps a finding out on its own. A finding that needs a product call is fixed on the
+recommendation when a wrong guess is cheap to undo; otherwise it is asked, and only your answer keeps
+it out. Whatever the run leaves as it is goes in the PR body's notes with who decided, and the notes
+never replace a fix the rule above asks for. Follow-ups go to the tracker only after you agree.
 
 **One ticket, one PR.** Splitting a change into several PRs, or stacking it on another PR's branch, is
 asked as its own question with its cost, never approved inside a plan's "ok". When the scope grows
-after approval, the run goes back to plan or build and every gate after that runs again for the new
-commits.
+after approval, the run goes back to plan or build, the goal line is rewritten to cover the new scope,
+and every gate after that runs again for the new commits.
 
 **Habits it holds in every stage:**
 
