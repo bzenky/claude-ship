@@ -67,11 +67,16 @@ steer it:
 2. M/L: a fresh sub-agent reviews the build against the request and the user's answers, then one fix pass.
 3. `/code-review medium` for correctness bugs, in a fresh sub-agent (`high` for money, auth, migrations, data).
 4. `the-judge` over the local branch in a fresh sub-agent, results in chat only, never posted.
-5. One `ship:verifier` subagent refutes the judge's findings and hunts for missed blockers.
+5. One `ship:verifier` subagent refutes the judge's findings and hunts for missed blockers. It owns
+   the mutation checks: during the build, the author only watches each regression test fail without its
+   fix, so no rule is mutated twice.
 6. Fixes, then at most one more scoped verifier round; the repo's test, build and lint commands pass.
 7. The project's security gate when the diff as it stands needs it, and any steps your `CLAUDE.md` or
    memory names before a PR is marked ready (an evidence comment, a handoff skill), for the releases
    they apply to.
+
+A test that flips on the same code gets five runs, then goes on the known-failures list as flaky
+(or is fixed, when the base is green), instead of looping until it looks stable.
 
 Each gate's result goes on a `gate:` line in `sail.md` with how many findings led to a change, and
 the push question and final report show that list, so whether a gate ran is never left to memory and
@@ -96,8 +101,10 @@ never replace a fix the rule above asks for. Follow-ups go to the tracker only a
 
 **One ticket, one PR.** Splitting a change into several PRs, or stacking it on another PR's branch, is
 asked as its own question with its cost, never approved inside a plan's "ok". When the scope grows
-after approval, the run goes back to plan or build, the goal line is rewritten to cover the new scope,
-and every gate after that runs again for the new commits.
+after approval, the run records an `amendment:` line and goes back to plan or build, the goal line is
+rewritten to cover the new scope, and every gate after that runs again for the new commits. Until the
+run moves back, `sail_next.py` fails its report and refuses any other stage move, so scope added late in
+Dock, or after a compaction, can't skip the plan and the gates.
 
 **Habits it holds in every stage:**
 
@@ -108,7 +115,9 @@ and every gate after that runs again for the new commits.
   failing, and prove it works on the real artifact.
 - **Say where the run is.** From Validate on, every message that ends a turn opens with the stage,
   the PR link and the one next action, and who owns it. With a PR open, the line also says whether the
-  PR's title and body still hold, so they are checked every turn, not only after a push.
+  PR's title and body still hold, so they are checked every turn, not only after a push. A Stop hook
+  checks it: when the session's run is at Validate or later and a turn ends without the line, it asks
+  for the line once.
 - **Evidence-labelled replies.** Every claim a decision or the report rests on is marked measured,
   inferred or guess.
 - **State on disk.** Goal, size, base, stage, the PR link, each gate's result and every `assumed:` call live in
@@ -149,6 +158,7 @@ claude plugin update ship@bzenky
 ├── marketplace.json   # lets the repo be added as a marketplace
 └── icon.png           # rendered from assets/icon.svg
 agents/verifier.md
+hooks/hooks.json       # Stop hook: the status line from Validate on
 skills/
 ├── sail/              # the flow; references/ plan, build, review and principles/ (pstack, MIT); scripts/
 └── the-judge/         # bundled, CC-BY-4.0, see NOTICE.md
