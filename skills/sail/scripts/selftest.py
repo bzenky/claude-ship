@@ -11,6 +11,7 @@ Usage:
 Exit codes: 0 every case passed, 1 a case failed (each failure is printed).
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "sail_next.py")
+HOOK = os.path.join(HERE, "status_hook.py")
 
 GOAL = "goal: `todo list --pending` shows open items only"
 S_RUN = f"""{GOAL}
@@ -394,6 +396,73 @@ def case_amendment_written_at_the_target_moves_on():
     assert code == 0 and stage_of(root, "list-filter") == "validate/0-rebase", out
     code, out = run(root)
     assert code == 0, out
+
+
+def transcript(root, final_text, moved=True):
+    """A session that moved the run with sail_next.py, then ended a turn with final_text."""
+    lines = [{"type": "user", "message": {"role": "user", "content": "go"}}]
+    if moved:
+        lines += [
+            {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash",
+             "input": {"command": "python3 sail_next.py --stage dock --feature list-filter"}}]}},
+            {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1",
+             "content": "`list-filter`: stage set to dock"}]}}]
+    lines.append({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": final_text}]}})
+    path = os.path.join(root, "session.jsonl")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(json.dumps(l) for l in lines) + "\n")
+    return path
+
+
+def hook(root, path, active=False):
+    p = subprocess.run([sys.executable, HOOK], capture_output=True, text=True,
+                       input=json.dumps({"cwd": root, "transcript_path": path, "stop_hook_active": active}),
+                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    assert p.returncode == 0, p.stderr
+    return p.stdout
+
+
+DOCK_LINE = "dock · https://example.test/pr/7 (body current) · next: wait for CI - me\n\nCI is running."
+
+
+def case_hook_blocks_a_dock_turn_without_the_status_line():
+    root = dock_project("")
+    out = hook(root, transcript(root, "CI is still running; I'll pick up when it reports."))
+    reason = json.loads(out)["reason"]
+    assert "dock · https://example.test/pr/7 (body current|body updated) · next:" in reason, out
+
+
+def case_hook_passes_a_turn_with_the_status_line():
+    root = dock_project("")
+    assert hook(root, transcript(root, DOCK_LINE)) == ""
+    assert hook(root, transcript(root, "**" + DOCK_LINE.replace("\n", "**\n", 1))) == ""
+
+
+def case_hook_blocks_without_a_pr_too():
+    root = s_project()
+    out = hook(root, transcript(root, "The suite is running in the background."))
+    assert "validate/1-shared · no PR yet · next:" in json.loads(out)["reason"], out
+    assert hook(root, transcript(root, "validate/1-shared · no PR yet · next: read the suite - me")) == ""
+
+
+def case_hook_wants_the_body_slot_once_a_pr_is_open():
+    root = dock_project("")
+    out = hook(root, transcript(root, "dock · https://example.test/pr/7 · next: wait for CI - me"))
+    assert '"block"' in out, out
+
+
+def case_hook_stays_quiet_before_validate_after_done_and_on_a_retry():
+    root = dock_project("")
+    path = transcript(root, "CI is running.")
+    assert hook(root, path, active=True) == ""
+    for stage in ("build", "done"):
+        run(root, "--stage", stage)
+        assert hook(root, path) == "", stage
+
+
+def case_hook_ignores_a_session_that_never_ran_sail():
+    root = dock_project("")
+    assert hook(root, transcript(root, "Here is the answer.", moved=False)) == ""
 
 
 def main():

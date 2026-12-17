@@ -1,0 +1,15 @@
+{
+  "description": "Sail rule 7: a turn that ends from Validate on opens with the status line",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sail/scripts/status_hook.py\""
+          }
+        ]
+      }
+    ]
+  }
+}
