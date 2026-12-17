@@ -17,6 +17,8 @@ sail.md holds one `key: value` per line (a leading `- ` is fine):
     assumed: <decision> - <why>        (any number)
     gate: <name> - <ran|skipped|red> - found <n> - <result or why>   (any number)
     pr: <url>                          (once the draft PR is open)
+    amendment: <n> - <new scope> - user: "<their words>"   (one per scope growth after approval)
+    reopened: amendment <n> - <stage>  (written by --stage, never by hand)
 
 An S change keeps its product decisions as `assumed:` lines in request.md, where the judge reads
 them; the report counts and lists the `assumed:` lines of both files.
@@ -30,6 +32,10 @@ omitted), then prints the report. It accepts the current stage, the next one in 
 one (a re-round), or `done` (the run ends); it refuses a stage the size does not have and a move that
 skips a stage, so a conditional step is entered and decided there, not jumped over. Moving back while
 a PR is open prints what a scope amendment owes again.
+
+An `amendment:` line is entered by moving back to plan (M/L) or build (S, XS); the move writes a
+`reopened:` line for it. Until then the report fails and --stage refuses every move but that one and
+`done`, so scope that grew in Dock cannot skip the plan, the walk or the gates.
 
 Exit codes: 0 read or moved, 1 a sail.md is missing a field or names an unknown size or stage,
 2 --stage could not be applied (no such run, several open runs without --feature, or an unknown stage).
@@ -75,12 +81,14 @@ XS = [
 ]
 STAGES = {"XS": XS, "S": S, "M": ML, "L": ML}
 SPEC_STAGES = {"build", "validate/0-rebase", "validate/1-shared", "validate/2-review"}
-FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|gate|pr)\s*:\s*(.*)$", re.IGNORECASE)
+FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|gate|pr|amendment|reopened)\s*:\s*(.*)$",
+                      re.IGNORECASE)
+AMEND_TARGET = {"XS": "build", "S": "build", "M": "plan", "L": "plan"}
 STAGE_LINE_RE = re.compile(r"^(?:-\s+)?stage\s*:.*$", re.IGNORECASE | re.MULTILINE)
 
 
 def read_sail(path):
-    fields, assumed, gates = {}, [], []
+    fields, assumed, gates = {"amendment": 0, "reopened": 0}, [], []
     for line in read_lines(path):
         m = FIELD_RE.match(line)
         if not m:
@@ -90,6 +98,8 @@ def read_sail(path):
             assumed.append(value)
         elif key == "gate":
             gates.append(value)
+        elif key in ("amendment", "reopened"):
+            fields[key] += 1
         else:
             fields[key] = value
     return fields, assumed, gates
@@ -135,6 +145,20 @@ def spec_next(feature_dir, size):
     return "make the one fix pass, write `**Fix pass:** done - <what it changed>` in plan.md, commit"
 
 
+def unentered(fields):
+    """Amendments recorded with no move back to plan/build yet."""
+    return max(0, fields["amendment"] - fields["reopened"])
+
+
+def amendment_error(feature, fields, order, size):
+    target = AMEND_TARGET[size]
+    if unentered(fields) and order.index(fields["stage"]) > order.index(target):
+        n = fields["amendment"]
+        return (f"`{feature}`: amendment {n} is recorded but the run is still at `{fields['stage']}`; "
+                f"scope that grew goes back: `--stage {target}`, then every stage runs again for the new commits")
+    return None
+
+
 def first_validate(order):
     return next(s for s in order if s.startswith("validate/"))
 
@@ -169,6 +193,9 @@ def report(root):
             continue
         if stage == "done":
             continue
+        err = amendment_error(feature, fields, order, size)
+        if err:
+            errors.append(err)
         i = order.index(stage)
         owes = dict(STAGES[size])[stage]
         decisions = [(a, "sail.md") for a in assumed]
@@ -218,6 +245,11 @@ def set_stage(root, stage, feature=None):
         return f"`{feature}`: stage `{stage}` is not a {size} stage: {', '.join(order)}"
     current = fields.get("stage")
     at = order.index(current) if current in order else -1
+    target = order.index(AMEND_TARGET[size])
+    reopen = unentered(fields) if stage != "done" and (order.index(stage) <= target or at <= target) else 0
+    if unentered(fields) and stage != "done" and not reopen:
+        return (f"`{feature}`: amendment {fields['amendment']} has not gone back yet; "
+                f"`--stage {AMEND_TARGET[size]}` first (or `done` to end the run)")
     if stage != "done" and order.index(stage) > at + 1:
         nxt = order[at + 1]
         skipped = ", ".join(order[at + 1:order.index(stage)])
@@ -229,6 +261,8 @@ def set_stage(root, stage, feature=None):
         text = STAGE_LINE_RE.sub(f"stage: {stage}", text, count=1)
     else:
         text = text.rstrip("\n") + f"\nstage: {stage}\n"
+    for k in range(fields["reopened"] + 1, fields["reopened"] + reopen + 1):
+        text = text.rstrip("\n") + f"\nreopened: amendment {k} - {stage}\n"
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     print(f"`{feature}`: stage set to {stage}")

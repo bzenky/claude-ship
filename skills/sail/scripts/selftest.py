@@ -340,6 +340,62 @@ def case_status_line_from_validate_on():
     assert "status line" not in out, out
 
 
+def dock_project(extra):
+    run_md = S_RUN.replace("stage: validate/1-shared", "stage: dock") + "pr: https://example.test/pr/7\n" + extra
+    return project({"list-filter": {"sail.md": run_md, "request.md": S_REQUEST}})
+
+
+AMEND = 'amendment: 1 - mail suppression too - user: "fix it here"\n'
+
+
+def case_amendment_in_dock_fails_the_report():
+    code, out = run(dock_project(AMEND))
+    assert code == 1 and "amendment 1 is recorded but the run is still at `dock`" in out, out
+    assert "`--stage build`" in out, out
+
+
+def case_amendment_refuses_every_move_but_back_and_done():
+    root = dock_project(AMEND)
+    for stage in ("dock", "pr", "validate/8-commands"):
+        code, out = run(root, "--stage", stage)
+        assert code == 2 and "has not gone back yet" in out, (stage, out)
+        assert stage_of(root, "list-filter") == "dock", out
+    code, out = run(root, "--stage", "done")
+    assert code == 0 and stage_of(root, "list-filter") == "done", out
+
+
+def case_moving_back_enters_the_amendment():
+    root = dock_project(AMEND)
+    code, out = run(root, "--stage", "build")
+    assert code == 0 and "scope amendment on an open PR" in out, out
+    with open(os.path.join(root, ".specs", "features", "list-filter", "sail.md"), encoding="utf-8") as f:
+        assert f.read().count("reopened: amendment 1 - build") == 1
+    code, out = run(root, "--stage", "validate/0-rebase")
+    assert code == 0, out
+    code, out = run(root)
+    assert code == 0 and "is recorded but" not in out, out
+
+
+def case_second_amendment_needs_its_own_move_back():
+    root = dock_project(AMEND + "reopened: amendment 1 - build\n"
+                        'amendment: 2 - reviewer asked for more - user: "ok"\n')
+    code, out = run(root)
+    assert code == 1 and "amendment 2 is recorded" in out, out
+    code, out = run(root, "--stage", "build")
+    with open(os.path.join(root, ".specs", "features", "list-filter", "sail.md"), encoding="utf-8") as f:
+        text = f.read()
+    assert code == 0 and "reopened: amendment 2 - build" in text and text.count("reopened:") == 2, (out, text)
+
+
+def case_amendment_written_at_the_target_moves_on():
+    run_md = S_RUN.replace("stage: validate/1-shared", "stage: build") + AMEND
+    root = project({"list-filter": {"sail.md": run_md, "request.md": S_REQUEST}})
+    code, out = run(root, "--stage", "validate/0-rebase")
+    assert code == 0 and stage_of(root, "list-filter") == "validate/0-rebase", out
+    code, out = run(root)
+    assert code == 0, out
+
+
 def main():
     cases = [(name, fn) for name, fn in globals().items() if name.startswith("case_")]
     failed = 0

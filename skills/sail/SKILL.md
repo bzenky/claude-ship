@@ -431,7 +431,9 @@ further push is a stop. Run `sail_next.py --stage done` when the PR is merged or
 ## Scope amendment
 
 When the scope grows after the plan was approved (new criteria, another ticket's work or a planned
-second PR folded in, a review comment that asks for more), the run goes back. M/L: `--stage plan`,
+second PR folded in, a review comment that asks for more), the run goes back. Write
+`amendment: <n> - <new scope> - user: "<their words>"` in `sail.md` in the turn the scope grows; until
+the run moves back, `sail_next.py` fails its report and refuses every other move. M/L: `--stage plan`,
 the new criteria and their questions, and the user's approval. S: `--stage build` with the new
 `assumed:` lines in `request.md`. In both, rewrite `sail.md`'s `goal:` line to cover the new scope
 before any brief quotes it. Then every stage runs again from there, scoped to the new commits:
