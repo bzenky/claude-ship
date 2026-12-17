@@ -333,13 +333,15 @@ backstop.
    the verifier's verdict table together.
 7. If a fix in steps 3-6 changed behaviour, run the project's tests for the touched files and walk or
    probe again what it touched, adding to `**Walked:**`, then one more verifier round scoped to the new
-   commits. Two rounds at most, unless a remaining gap can reach a user; a surviving mutant on a path no
+   commits. The fix's own red check (references/build.md, Tests) is the only mutation you run; the
+   verifier round mutates the rest. Two rounds at most, unless a remaining gap can reach a user; a surviving mutant on a path no
    user reaches is a note, not a failure. The fresh review is not sent again.
 8. The repo's own test, build and lint commands pass at `HEAD`, and the tree is clean. A red command
    goes right after the goal in the final report, before anything else. When the full suite fails
    outside the diff, check those failures on the base once per base commit and keep the list in
-   `.specs/STATE.md` under `## Known failures` (`<base> <hash>: <test file> ...`). A later run on the
-   same base commit compares against that list instead of running the base again.
+   `.specs/STATE.md` under `## Known failures` (`<base> <hash>: <test file> ...`, with `flaky <n>/5`
+   for a test that flips, references/build.md). A later run on the same base commit compares against
+   that list instead of running the base again.
 
 If the project defines a security gate skill, run it after step 8 when the change is security work or
 the project's rules say the change needs it (for example a new entry point, sign-in, tokens or

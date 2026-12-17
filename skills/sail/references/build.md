@@ -34,7 +34,12 @@ outcome.
 - **A regression test only counts after you have watched it fail without the fix.** Take the fix
   out, run the test, check it fails for the reason you expect, put the fix back. A fix in two parts
   needs two of these. If the test passes without the fix it proves nothing: change the test, never
-  the threshold.
+  the threshold. This red check is the only mutation the build runs. Breaking each other rule to show
+  its test goes red is the verifier's work at Validate; doing it here as well runs it twice.
+- **A test that passes and fails on the same code gets five runs, no more.** Still mixed after five:
+  run it five times on the base. Mixed there too, it goes under `## Known failures` in `.specs/STATE.md`
+  as flaky, with both counts. Green on the base, the diff made it flaky: that is a bug to fix. A fix
+  for a flaky test is shown by five green runs, not a longer loop.
 - When the change feeds a new kind of value into a sink - a log, a JSON encoder, SQL, a prompt - add a
   case with a malformed value (nil, invalid UTF-8, something huge) and a case where the sink itself
   raises.

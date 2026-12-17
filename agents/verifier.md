@@ -21,6 +21,16 @@ For each judge finding, and each "this holds" claim it made:
    restore.
 3. Give a verdict: **CONFIRMED**, **REFUTED** or **PLAUSIBLE**, each with file:line or command output.
 
+## Mutations are yours
+
+The author ran one red check per regression test and no other mutation. For each rule the diff adds or
+changes (a condition, a limit, a filter side, a sort key), break it, run the narrowest test that should
+catch it, and restore the file, as in step 2 above. A mutant every test survives is a missed item: name
+the rule and the test that should have caught it.
+
+A test that passes and fails on unchanged code gets five runs, no more; report it as flaky with the
+count instead of looping.
+
 ## Hunt
 
 Then a bounded hunt over the diff for missed blockers and should-fix items only, including a test that
