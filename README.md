@@ -25,6 +25,7 @@ INTAKE → PLAN → BUILD → VALIDATE → PR → DOCK
 | --- | --- | --- |
 | `sail` skill | `/ship:sail` | Runs the whole flow for one change |
 | `the-judge` skill (bundled) | `/ship:the-judge` | Evidence-first code review that `sail` runs as its last review pass |
+| `review` skill | `/ship:review` | Reviews one PR chat-only in its own worktree, state folder and test database, so reviews in parallel threads don't collide; repo specifics come from `.claude/review-profile.md` in the repo or `~/.claude/review-profiles/<repo>.md` |
 | `verifier` agent | spawned by `sail` | Tries to refute the-judge's findings with evidence and mutations, then hunts the diff for missed blockers |
 
 ## How `sail` works
