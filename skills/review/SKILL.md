@@ -1,34 +1,44 @@
 ---
 name: review
-description: 'Reviews one pull request, chat only, in its own worktree and state folder so several reviews can run at once in separate threads: reads the ticket, sizes the review, runs /code-review, the-judge and one verifier (plus the repo profile''s extra gates), then shows the findings and, for someone else''s PR, ready-to-post comments. Reads a repo profile (`.claude/review-profile.md` in the repo, or `~/.claude/review-profiles/<repo>.md`) for ticket lookup, test isolation, commands that must not overlap, and what counts as risky. Use when the user says "review #123", "sec review #123", "/ship:review", "review this PR", or asks for a re-check after the author pushed. Do NOT use for the validate stage of a /ship:sail run (sail has its own), for answering review comments on your own PR, or for posting anything before the user approves it.'
+description: 'Reviews a pull request, chat only, in its own worktree and state folder so several reviews can run at once in separate threads: reads the ticket, sizes the review, runs /code-review, the-judge and one verifier (plus the repo profile''s extra gates), re-checks every finding itself, then shows the findings and, for someone else''s PR, ready-to-post comments; later checks the author''s updates, re-checks fixes, resolves threads and approves. Reads a repo profile (`.claude/review-profile.md` in the repo, or `~/.claude/review-profiles/<repo>.md`) for ticket lookup, test isolation, commands that must not overlap, what counts as risky and the comment voice. Use when the user says "review #123", "sec review #123", "/ship:review", "review this PR", "check updates" on a PR this skill reviewed, or asks for a re-check after the author pushed. Do NOT use for the validate stage of a /ship:sail run (sail has its own), for answering review comments on your own PR, or for posting anything before the user approves it.'
 ---
 
 # Review
 
-One PR per run. A run owns three things no other run touches: its worktree, its `.review/` folder
-and its test database. Anything shared (a fixed port, a lockfile-wide install) goes through a lock.
+One PR per workspace. A workspace owns three things no other run touches: its worktree, its
+`.review/` folder and its test database. Anything shared (a fixed port, a lockfile-wide install) goes
+through a lock.
 
 `<skills>` is this plugin's `skills/` folder; `<ws>` is `python3 <skills>/review/scripts/review_ws.py`.
 
 ## 0. Workspace
 
 ```bash
-<ws> setup <what the user gave: PR number, PR URL or ticket key>
+<ws> setup <what the user gave: PR number, PR URL or ticket key>...
 ```
 
 A ticket key with several open PRs (or none) stops with the list; ask which, never pick one.
 
-It prints `worktree`, `state`, `head`, `base`, `profile` and whether the worktree was reused (a re-check).
+It prints `worktree`, `state`, `head`, `base`, `profile`, `round`, `previous_head` (the head our last
+posted review was on) and `activity`: other reviewers' latest states, open threads by others, draft
+state. **Read `activity` before anything else.** When someone else requested changes, or their open
+threads already cover the PR, say so and ask whether to go on; a full run on a PR another reviewer is
+already handling is wasted.
+
 From here every command runs in `worktree`, never in the checkout the thread started in, and every
 file this run writes goes in `state`. Pass absolute paths to the-judge's scripts.
 
 Read the `profile` file if setup found one: the repo's own `.claude/review-profile.md`, else the
-user's `~/.claude/review-profiles/<repo name>.md` for repos that keep no review config. It overrides the defaults below for
-ticket lookup, setup, test isolation, locks, sizing and extra gates. No profile: use the defaults and
+user's `~/.claude/review-profiles/<repo name>.md`. It overrides the defaults below for ticket lookup,
+setup, test isolation, locks, sizing, extra gates and comment voice. No profile: use the defaults and
 say so in the report.
 
 Set up only the services the diff touches, as the profile says. For dependency folders, try
 `<ws> clone-deps <worktree> <dir>:<lockfile>` first; install only what it says differs.
+
+**Related PRs.** When the user hands over PRs that may affect each other, pass them all to one
+`setup`: each gets its own workspace and its own stages, then one extra check covers how they
+interact (same files, config or CI paths, merge order), and one verifier covers all of them.
 
 ## 1. Ticket
 
@@ -47,15 +57,16 @@ Pick one tier from the diff and the ticket, with one line of why:
 | risky | the profile's risky list (default: money, auth, migrations, data deletion) | `/code-review high` → the-judge → verifier |
 
 Add each extra gate the profile lists when its trigger matches the diff. "sec review" always adds the
-profile's security gate, whatever the tier. A re-check after the author's fixes runs the same tier on
-`<previous head>..<head>` plus every open finding.
+profile's security gate, whatever the tier.
 
 ## 3. Checks
 
 Run the repo's checks for the touched files only: lint, typecheck, the changed and directly affected
-tests. Use the profile's isolation (e.g. a per-PR test database) and wrap each command the profile
-marks as shared in `<ws> lock <name> -- <command>`. A check red on `base` too is pre-existing; note
-it and move on. Write commands and results to `state/checks.md`.
+tests. Use the profile's isolation (e.g. a per-PR test database). Run each through
+`<ws> run <state> <name> [--lock <lock>] -- <command>`: the output goes to `state/logs/<name>.log` and
+only the exit code and tail come back. Use `--lock` for each command the profile marks as shared. Read
+a log with `grep` or `tail`, never whole. A check red on `base` too is pre-existing; note it and move
+on. Write commands and results to `state/checks.md`.
 
 ## 4. Stages
 
@@ -70,26 +81,78 @@ Each stage runs in the worktree, reads `state/ticket.md`, and spawns nothing of 
 3. Extra gates from the profile, chat only.
 4. One `ship:verifier` subagent for everything above: the judge's and gates' findings, every "met"
    in the conformance table, and the diff range `base...head`. It runs in the worktree, uses the same
-   locks and isolation, and restores every mutation. Spot-check new evidence it cites. Write its
-   table to `state/verifier.md`.
+   locks and isolation, and restores every mutation. Write its table to `state/verifier.md`, then run
+   `<ws> clean <worktree>`; restore anything it lists (an interrupted verifier leaves its mutation
+   behind) before going on.
 
-## 5. Report
+## 5. Pre-post check
+
+Run this yourself, every time, before showing any draft. In past runs it caught a verifier that was
+wrong, comments anchored on the wrong line, stale counts, a finding another reviewer had already
+posted, and comments the PR did not need. For each surviving finding:
+
+1. **Re-run its evidence.** Every mutation, repro or count a finding rests on is run again by you,
+   through `<ws> run`, not taken from the verifier's table. Measured beats read; a claim you could
+   only read (another OS, prod config) becomes a question, and the draft says it was not run.
+2. **Narrow it** to the inputs and settings that actually reach it (feature flags, env defaults).
+3. **Is it needed?** Drop "what if someone later..." cases, tests for behaviour already covered, a
+   third round on a nit, and anything the ticket rules out of scope.
+4. **Not already said.** `activity` lists other reviewers' open threads; drop or merge overlaps.
+
+Then `<ws> clean <worktree>`. Record what changed (dropped, narrowed, corrected) for the report.
+
+## 6. Report and drafts
 
 Open with the PR, the ticket goal and the tier. Then: the conformance table, the surviving findings
-by severity with each verifier verdict, the gate verdicts, and the checks run.
+by severity with each verifier verdict, what the pre-post check changed, the gate verdicts, and the
+checks run.
 
-Someone else's PR: end with every surviving finding drafted as a comment in the user's voice
-(the-judge's `references/comment-voice.md` plus any voice rules the user gave), each labelled with
-file:line, pre-existing items folded into a draft summary. Save them to `state/drafts.md`. The user's
-own PR: findings become fixes or PR-description lines, never draft comments.
+Someone else's PR: write every surviving finding to `state/drafts.json`, the only source of what gets
+posted:
 
-Post nothing until the user approves; then post one COMMENT review with the drafts they kept and
-mark them posted in `state/drafts.md`.
+```json
+{"head": "<head the drafts were checked on>", "event": "COMMENT",
+ "lint": ["<the profile's voice flags>"],
+ "summary": "<review body; pre-existing items folded in>",
+ "comments": [{"id": "c1", "path": "app/x.rb", "line": 42, "body": "...", "status": "draft"}]}
+```
+
+Voice: the profile's comment voice, else the user's own voice rules, else the-judge's
+`references/comment-voice.md`. Run `<ws> lint <state>` and fix every ERROR (a line GitHub will refuse,
+internal ids like F3 or D1, dashes, voice breaks); judge each WARN. Show the user each draft's final
+text exactly as it will post, labelled `path:line`, never by id.
+
+The user's own PR: findings become fixes or PR-description lines, never draft comments.
+
+**Posting.** Post nothing until the user approves. Approval of the findings ("post them", "double
+check then comment") is approval to post the drafts as shown; any draft that changed after they saw
+it is shown again first. Mark the ones they dropped `"status": "dropped"`, then `<ws> post <state>`:
+it refuses a dirty worktree, lint errors or a head that moved, posts one review and records the ids
+in `drafts.json` and `status.json`. Never post with `gh api` by hand. To change a posted comment, edit
+its body in `drafts.json` and run `<ws> sync <state>`.
+
+## 7. Follow-up
+
+- **"check updates"**: `<ws> updates <state>` lists new commits since our review, CI, replies on our
+  threads and other reviews since. Report it as a table (our comment, the reply, the fix commit) and
+  say what a re-check would cover. Don't re-check before the user asks.
+- **Re-check**: `<ws> setup <pr>` moves the worktree to the new head. Run the same tier on
+  `<previous_head>..<head>` plus every open finding. For each fix the author claims, break the fix and
+  run its test; a test that still passes does not cover the fix. Then the pre-post check and new
+  drafts as above.
+- **Resolve**: on the user's word, `<ws> resolve <state> <draft id or thread id>...` or `--all-mine`,
+  only for threads whose fix held.
+- **Approve**: on the user's word, a `drafts.json` with a short summary, no comments and
+  `"event": "APPROVE"`, then `<ws> post`.
 
 ## Rules
 
+- `state/` is the run's memory. After a compaction or in a new thread, read `status.json`,
+  `drafts.json`, `findings.json` and `verifier.md` before answering anything about the review.
+- Keep command output out of the conversation: long output goes through `<ws> run`, logs are read
+  with `grep` or `tail`.
 - Never review in a checkout another thread may be using, and never write outside `worktree` and
   `state` (locks excepted).
 - Keep the worktree after the run; it serves the re-check. Remove it, and drop its test database,
-  only when the user says so.
+  only when the user clearly says so; a word that only looks like "remove" is a question.
 - The tier caps the work: no extra stages, levels or subagents beyond the table without asking.
