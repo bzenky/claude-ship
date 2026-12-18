@@ -119,7 +119,8 @@ posted:
 
 Voice: the profile's comment voice, else the user's own voice rules, else the-judge's
 `references/comment-voice.md`. Run `<ws> lint <state>` and fix every ERROR (a line GitHub will refuse,
-internal ids like F3 or D1, dashes, voice breaks); judge each WARN. Show the user each draft's final
+dashes, voice breaks); judge each WARN, and reword an internal id like F3 or D1 (a real name such as
+the F5 key stays). Show the user each draft's final
 text exactly as it will post, labelled `path:line`, never by id.
 
 The user's own PR: findings become fixes or PR-description lines, never draft comments.
@@ -127,8 +128,9 @@ The user's own PR: findings become fixes or PR-description lines, never draft co
 **Posting.** Post nothing until the user approves. Approval of the findings ("post them", "double
 check then comment") is approval to post the drafts as shown; any draft that changed after they saw
 it is shown again first. Mark the ones they dropped `"status": "dropped"`, then `<ws> post <state>`:
-it refuses a dirty worktree, lint errors or a head that moved, posts one review and records the ids
-in `drafts.json` and `status.json`. Never post with `gh api` by hand. To change a posted comment, edit
+it refuses a dirty worktree, lint errors, a head that moved or drafts already posted, posts one
+review and records the ids in `drafts.json` and `status.json`. If it says the read-back of the ids
+failed, the review is posted: never run `post` again for it. Never post with `gh api` by hand. To change a posted comment, edit
 its body in `drafts.json` and run `<ws> sync <state>`.
 
 ## 7. Follow-up
@@ -142,8 +144,8 @@ its body in `drafts.json` and run `<ws> sync <state>`.
   drafts as above.
 - **Resolve**: on the user's word, `<ws> resolve <state> <draft id or thread id>...` or `--all-mine`,
   only for threads whose fix held.
-- **Approve**: on the user's word, a `drafts.json` with a short summary, no comments and
-  `"event": "APPROVE"`, then `<ws> post`.
+- **Approve**: on the user's word, `<ws> approve <state> "<short summary>"`. It approves the head the
+  worktree was checked on and leaves `drafts.json` alone, so earlier comments can still be synced.
 
 ## Rules
 

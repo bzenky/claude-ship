@@ -9,6 +9,7 @@
   review_ws.py clean <worktree>                     fails if anything outside .review/ changed
   review_ws.py lint <state> [voice flags]           checks drafts.json: anchors, voice, overlap with open threads
   review_ws.py post <state> [--event E]             lints, checks the head, posts drafts.json as one review
+  review_ws.py approve <state> <body>               posts an APPROVE on the checked head; drafts.json untouched
   review_ws.py sync <state>                         pushes edited bodies of posted drafts to GitHub
   review_ws.py updates <state>                      new commits, CI, replies on our threads, other reviews
   review_ws.py resolve <state> (--all-mine | <draft id|thread id>...)
@@ -111,8 +112,11 @@ def activity(main, pr, me):
     view = gh_json("pr", "view", str(pr), "--json", "isDraft,reviewDecision,reviews,author", cwd=main)
     latest = {}
     for r in view["reviews"]:
-        latest[r["author"]["login"]] = {"state": r["state"], "at": r["submittedAt"],
-                                        "commit": (r.get("commit") or {}).get("oid", "")[:10]}
+        who, state = r["author"]["login"], r["state"]
+        # As GitHub decides: a reply on a thread is a COMMENTED review and does not undo a change request.
+        if state == "PENDING" or (state == "COMMENTED" and latest.get(who, {}).get("state", "COMMENTED") != "COMMENTED"):
+            continue
+        latest[who] = {"state": state, "at": r["submittedAt"], "commit": (r.get("commit") or {}).get("oid", "")[:10]}
     others = []
     for t in threads(main, pr):
         first = t["comments"]["nodes"][0]
@@ -297,7 +301,7 @@ def text_issues(text, o):
     if "!" in plain:
         errs.append("exclamation mark")
     if INTERNAL_ID.search(plain):
-        errs.append(f"internal id {INTERNAL_ID.search(plain).group(0)} (the author never saw it)")
+        warns.append(f"{INTERNAL_ID.search(plain).group(0)}: an internal id the author never saw, unless it is a real name (F5, D3)")
     if TICKET_ID.search(plain):
         warns.append(f"{TICKET_ID.search(plain).group(0)}: fine only if the ticket uses that id")
     if o.get("no-jargon") and JARGON.search(plain):
@@ -358,6 +362,24 @@ def lint(state, extra):
     sys.exit(1 if bad else 0)
 
 
+def send_review(state, main, pr, head, event, body, todo):
+    """Posts one review and records it at once, so a failure after the POST never leads to a second post."""
+    payload = {"commit_id": head, "event": event, "body": body,
+               "comments": [{"path": c["path"], "line": c["line"], "side": "RIGHT", "body": c["body"]} for c in todo]}
+    o, r = owner_repo(main)
+    review = gh_json("api", "-X", "POST", f"repos/{o}/{r}/pulls/{pr}/reviews", "--input", "-", stdin=json.dumps(payload))
+    status = load(state / "status.json", {})
+    rounds = status["rounds"]
+    # A second post on the same head (an approve after comments, more comments) is its own round.
+    if rounds[-1].get("review_id"):
+        rounds.append({"head": head, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+    rnd = rounds[-1]
+    rnd.update(review_id=review["id"], event=event, posted_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+               comments=[{"id": c["id"], "path": c["path"], "line": c["line"]} for c in todo])
+    save(state / "status.json", status)
+    return review, status, rnd
+
+
 def post(state, event):
     state, wt, main, pr = ctx(state)
     dirty = dirty_files(wt)
@@ -371,24 +393,47 @@ def post(state, event):
     if head != d.get("head"):
         sys.exit(f"head moved to {head[:10]} since the drafts ({str(d.get('head'))[:10]}); re-check first")
     todo = [c for c in d.get("comments", []) if c.get("status", "draft") in OPEN]
+    if d.get("review_id") and not todo:
+        sys.exit(f"nothing left to post: review {d['review_id']} already holds these drafts")
     event = event or d.get("event", "COMMENT")
-    payload = {"commit_id": head, "event": event, "body": d.get("summary", ""),
-               "comments": [{"path": c["path"], "line": c["line"], "side": "RIGHT", "body": c["body"]} for c in todo]}
-    o, r = owner_repo(main)
-    review = gh_json("api", "-X", "POST", f"repos/{o}/{r}/pulls/{pr}/reviews", "--input", "-", stdin=json.dumps(payload))
-    posted = gh_json("api", f"repos/{o}/{r}/pulls/{pr}/reviews/{review['id']}/comments", "--paginate")
-    tid = {t["comments"]["nodes"][0]["databaseId"]: t["id"] for t in threads(main, pr)}
+    review, status, rnd = send_review(state, main, pr, head, event, d.get("summary", ""), todo)
     for c in todo:
-        hit = next((p for p in posted if p["path"] == c["path"] and p["body"] == c["body"]), None)
-        c.update(status="posted", comment_id=hit and hit["id"], thread_id=hit and tid.get(hit["id"]))
+        c["status"] = "posted"
     d["review_id"] = review["id"]
     save(state / "drafts.json", d)
-    status = load(state / "status.json", {})
-    rnd = status["rounds"][-1]
-    rnd.update(review_id=review["id"], event=event, posted_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               comments=[{k: c.get(k) for k in ("id", "path", "line", "comment_id", "thread_id")} for c in todo])
+    o, r = owner_repo(main)
+    try:
+        posted = gh_json("api", f"repos/{o}/{r}/pulls/{pr}/reviews/{review['id']}/comments", "--paginate")
+        tid = {t["comments"]["nodes"][0]["databaseId"]: t["id"] for t in threads(main, pr)}
+    except (subprocess.CalledProcessError, json.JSONDecodeError) as e:
+        sys.exit(f"posted {review['html_url']}, but reading back its comment ids failed ({e}); "
+                 "sync and resolve by draft id won't reach them, resolve --all-mine still works")
+    for c in todo:
+        hit = next((p for p in posted if p["path"] == c["path"] and p["body"] == c["body"]), None)
+        c.update(comment_id=hit and hit["id"], thread_id=hit and tid.get(hit["id"]))
+    save(state / "drafts.json", d)
+    rnd["comments"] = [{k: c.get(k) for k in ("id", "path", "line", "comment_id", "thread_id")} for c in todo]
     save(state / "status.json", status)
     print(f"posted {event} with {len(todo)} comments: {review['html_url']}")
+
+
+def approve(state, body):
+    """Approves without touching drafts.json, which keeps the posted comments' ids for sync."""
+    state, wt, main, pr = ctx(state)
+    dirty = dirty_files(wt)
+    if dirty:
+        sys.exit("worktree changed, restore before approving:\n" + "\n".join(dirty))
+    d = load(state / "drafts.json", {})
+    errs, warns = text_issues(body, voice_opts(d.get("lint", [])))
+    print("\n".join([f"ERROR body: {e}" for e in errs] + [f"WARN  body: {w}" for w in warns]))
+    if errs:
+        sys.exit("lint errors in the approval body")
+    head = fetch_head(main, pr)
+    checked = load(state / "status.json", {})["rounds"][-1]["head"]
+    if head != checked:
+        sys.exit(f"head moved to {head[:10]} since the worktree's {checked[:10]}; re-check first")
+    review, _, _ = send_review(state, main, pr, head, "APPROVE", body, [])
+    print(f"posted APPROVE: {review['html_url']}")
 
 
 def sync(state):
@@ -482,6 +527,8 @@ if __name__ == "__main__":
         lint(a[1], a[2:])
     elif cmd == ["post"] and len(a) in (2, 4) and (len(a) == 2 or a[2] == "--event"):
         post(a[1], a[3] if len(a) == 4 else None)
+    elif cmd == ["approve"] and len(a) == 3:
+        approve(a[1], a[2])
     elif cmd == ["sync"] and len(a) == 2:
         sync(a[1])
     elif cmd == ["updates"] and len(a) == 2:
