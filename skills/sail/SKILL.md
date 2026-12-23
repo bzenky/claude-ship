@@ -26,7 +26,10 @@ Sail runs on its own recommendations by default. It stops for the user only at:
    a draft don't stop.
 3. **Before writing to the tracker**: creating a follow-up ticket or editing an existing one.
 4. **Before marking the PR ready for review**, and before every push once it is ready: a push to a
-   ready PR usually runs the full CI suite and notifies reviewers.
+   ready PR usually runs the full CI suite and notifies reviewers. One exception: a request to resolve
+   conflicts or update the branch covers pushing the merge itself. Any other commit, a fix the merge
+   turned up included, is asked first. `push_hook.py` refuses such a push once; repeat it only when the
+   user approved those commits.
 
 Everywhere else, take the recommendation and keep going: the size, the base branch, reading a
 handoff, an S or XS change's product decisions, each commit, each fix, each push to the draft. Write each decision the user
@@ -409,7 +412,8 @@ the status line (rule 7) this turn opens with. Then:
 - **A failing check.** Read its log. Caused by the diff: fix it. Not caused by the diff: re-run it once
   and say it looked flaky; red again, stop and report.
 - **The base moved or conflicts.** Update the branch the way the project merges (rebase or merge),
-  then run the tests for the touched files.
+  then run the tests for the touched files. On a ready PR, push the merge alone; a fix it needs that
+  changes behaviour waits for the user's yes.
 - **After a fix that changed behaviour**, run the tests for the touched files and walk or probe again
   what it touched, adding to `**Walked:**`, then one `ship:verifier` round scoped to the new commits,
   as in Validate step 7, so the verified range ends at the commit you push. These rounds answer new
@@ -428,14 +432,17 @@ Stop and ask "mark it ready?" when the review bot gives its done signal, every c
 `HEAD`, the project's steps before ready that apply have run, and no review thread is waiting on an
 answer. With no review bot, green checks and no open
 thread are enough. Never mark the PR ready yourself. Once the user marks it or says to, every
-further push is a stop. Run `sail_next.py --stage done` when the PR is merged or the user ends the run.
+further push is a stop, except a merge of the base they asked for (Stops, 4). When the PR is merged or
+closed, or the user ends the run, run `sail_next.py --stage done` before anything else in that turn.
 
 ## Scope amendment
 
 When the scope grows after the plan was approved (new criteria, another ticket's work or a planned
 second PR folded in, a review comment that asks for more), the run goes back. Write
 `amendment: <n> - <new scope> - user: "<their words>"` in `sail.md` in the turn the scope grows; until
-the run moves back, `sail_next.py` fails its report and refuses every other move. M/L: `--stage plan`,
+the run moves back, `sail_next.py` fails its report and refuses every other move, and the hooks refuse
+to end the turn once and to push at all. Each amendment goes back on its own, the second and third
+included; tests and a verifier round in Dock don't replace it. M/L: `--stage plan`,
 the new criteria and their questions, and the user's approval. S: `--stage build` with the new
 `assumed:` lines in `request.md`. In both, rewrite `sail.md`'s `goal:` line to cover the new scope
 before any brief quotes it. Then every stage runs again from there, scoped to the new commits:

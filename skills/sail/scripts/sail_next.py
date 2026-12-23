@@ -35,7 +35,10 @@ a PR is open prints what a scope amendment owes again.
 
 An `amendment:` line is entered by moving back to plan (M/L) or build (S, XS); the move writes a
 `reopened:` line for it. Until then the report fails and --stage refuses every move but that one and
-`done`, so scope that grew in Dock cannot skip the plan, the walk or the gates.
+`done`, so scope that grew in Dock cannot skip the plan, the walk or the gates. The hooks read the same
+rule, so a run that never calls this script again is still held: status_hook.py at the end of a turn,
+push_hook.py before a push. Scope growth written under another key (`decision: scope amendment ...`)
+fails the report too.
 
 Exit codes: 0 read or moved, 1 a sail.md is missing a field or names an unknown size or stage,
 2 --stage could not be applied (no such run, several open runs without --feature, or an unknown stage).
@@ -83,6 +86,7 @@ STAGES = {"XS": XS, "S": S, "M": ML, "L": ML}
 SPEC_STAGES = {"build", "validate/0-rebase", "validate/1-shared", "validate/2-review"}
 FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|gate|pr|amendment|reopened)\s*:\s*(.*)$",
                       re.IGNORECASE)
+MISFILED_RE = re.compile(r"^(?:-\s+)?(?!amendment\b|reopened\b|goal\b)\w+\s*:\s*scope amendment\b", re.IGNORECASE)
 AMEND_TARGET = {"XS": "build", "S": "build", "M": "plan", "L": "plan"}
 STAGE_LINE_RE = re.compile(r"^(?:-\s+)?stage\s*:.*$", re.IGNORECASE | re.MULTILINE)
 
@@ -159,6 +163,10 @@ def amendment_error(feature, fields, order, size):
     return None
 
 
+def misfiled_amendment(path):
+    return next((line.strip() for line in read_lines(path) if MISFILED_RE.match(line)), None)
+
+
 def first_validate(order):
     return next(s for s in order if s.startswith("validate/"))
 
@@ -196,6 +204,10 @@ def report(root):
         err = amendment_error(feature, fields, order, size)
         if err:
             errors.append(err)
+        misfiled = misfiled_amendment(path)
+        if misfiled:
+            errors.append(f"`{feature}`: `{misfiled[:60]}` hides a scope amendment from the guard; "
+                          'write it as `amendment: <n> - <new scope> - user: "<their words>"`')
         i = order.index(stage)
         owes = dict(STAGES[size])[stage]
         decisions = [(a, "sail.md") for a in assumed]

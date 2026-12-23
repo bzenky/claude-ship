@@ -2,7 +2,8 @@
 """
 selftest.py - checks Sail's scripts against throwaway runs: sail_next.py's report, the `assumed:`
 list from both files, every rule `--stage` enforces and the walk/review/fix-pass steps it prints;
-validate_plan.py on a good and a broken plan. Each case runs the real script in a temp project
+validate_plan.py on a good and a broken plan;
+both hooks, with a fake `gh` and a real git repository. Each case runs the real script in a temp project
 root.
 
 Usage:
@@ -20,6 +21,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "sail_next.py")
 HOOK = os.path.join(HERE, "status_hook.py")
+PUSH_HOOK = os.path.join(HERE, "push_hook.py")
 
 GOAL = "goal: `todo list --pending` shows open items only"
 S_RUN = f"""{GOAL}
@@ -414,10 +416,19 @@ def transcript(root, final_text, moved=True):
     return path
 
 
-def hook(root, path, active=False):
-    p = subprocess.run([sys.executable, HOOK], capture_output=True, text=True,
-                       input=json.dumps({"cwd": root, "transcript_path": path, "stop_hook_active": active}),
-                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+def hook_env(root, view=None):
+    """PATH with a `gh` that answers `pr view` with view, or fails when view is None."""
+    bin_dir = os.path.join(root, "bin")
+    os.makedirs(bin_dir, exist_ok=True)
+    with open(os.path.join(bin_dir, "gh"), "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\n" + (f"cat <<'EOF'\n{json.dumps(view)}\nEOF\n" if view else "exit 1\n"))
+    os.chmod(os.path.join(bin_dir, "gh"), 0o755)
+    return dict(os.environ, PYTHONDONTWRITEBYTECODE="1", TMPDIR=root, PATH=bin_dir + os.pathsep + os.environ["PATH"])
+
+
+def hook(root, path, active=False, view=None, cwd=None):
+    p = subprocess.run([sys.executable, HOOK], capture_output=True, text=True, env=hook_env(root, view),
+                       input=json.dumps({"cwd": cwd or root, "transcript_path": path, "stop_hook_active": active}))
     assert p.returncode == 0, p.stderr
     return p.stdout
 
@@ -463,6 +474,130 @@ def case_hook_stays_quiet_before_validate_after_done_and_on_a_retry():
 def case_hook_ignores_a_session_that_never_ran_sail():
     root = dock_project("")
     assert hook(root, transcript(root, "Here is the answer.", moved=False)) == ""
+
+
+def case_hook_accepts_the_line_below_the_answer():
+    root = dock_project("")
+    assert hook(root, transcript(root, "CI is running.\n\n" + DOCK_LINE)) == ""
+
+
+def case_hook_leaves_a_merged_or_closed_pr_alone():
+    root = dock_project("")
+    path = transcript(root, "Here is the answer.")
+    for state, blocks in (("MERGED", False), ("CLOSED", False), ("OPEN", True)):
+        assert bool(hook(root, path, view={"state": state})) == blocks, state
+
+
+def case_hook_finds_the_run_from_a_subfolder():
+    root = dock_project("")
+    sub = os.path.join(root, "app", "api")
+    os.makedirs(sub)
+    assert '"block"' in hook(root, transcript(root, "CI is running."), cwd=sub)
+
+
+def case_hook_sends_an_amendment_back_even_with_the_status_line():
+    root = dock_project(AMEND)
+    assert "`--stage build`" in json.loads(hook(root, transcript(root, DOCK_LINE)))["reason"]
+    run(root, "--stage", "build")
+    assert hook(root, transcript(root, DOCK_LINE)) == ""
+
+
+def case_misfiled_amendment_fails_the_report():
+    code, out = run(dock_project("decision: scope amendment - mail too\n"))
+    assert code == 1 and "hides a scope amendment" in out, out
+    code, out = run(dock_project("gate: walk - ran - found 0 - scope amendment walked too\n"))
+    assert code == 0, out
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.test",
+                           "-c", "commit.gpgsign=false", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(root, name):
+    with open(os.path.join(root, name), "w", encoding="utf-8") as f:
+        f.write(name)
+    git(root, "add", name)
+    git(root, "commit", "-q", "-m", f"add {name}")
+
+
+def pushed_project(extra="", **view):
+    """A run in Dock whose branch `feat` is pushed, with origin/main one commit ahead of it."""
+    root = dock_project(extra)
+    git(root, "init", "-q", "-b", "main")
+    commit(root, "a")
+    git(root, "checkout", "-q", "-b", "feat")
+    commit(root, "b")
+    head = git(root, "rev-parse", "HEAD")
+    git(root, "checkout", "-q", "main")
+    commit(root, "c")
+    git(root, "update-ref", "refs/remotes/origin/main", "main")
+    git(root, "checkout", "-q", "feat")
+    return root, {"state": "OPEN", "isDraft": False, "headRefName": "feat", "headRefOid": head,
+                  "baseRefName": "main", **view}
+
+
+def push(root, view, command="git push origin HEAD", cwd=None):
+    p = subprocess.run([sys.executable, PUSH_HOOK], capture_output=True, text=True, env=hook_env(root, view),
+                       input=json.dumps({"cwd": cwd or root, "transcript_path": transcript(root, "x"), "session_id": "s1",
+                                         "tool_input": {"command": command}}))
+    assert p.returncode == 0 and not p.stderr, p.stderr
+    return json.loads(p.stdout)["hookSpecificOutput"]["permissionDecisionReason"] if p.stdout else ""
+
+
+def case_push_to_a_ready_pr_is_refused_once_per_head():
+    root, view = pushed_project()
+    commit(root, "fix1")
+    assert "add fix1" in push(root, view)
+    assert push(root, view) == ""
+    commit(root, "fix2")
+    assert "add fix2" in push(root, view)
+
+
+def case_push_of_a_base_merge_goes_through():
+    root, view = pushed_project()
+    git(root, "merge", "-q", "--no-edit", "main")
+    assert push(root, view) == ""
+    commit(root, "fix")
+    out = push(root, view)
+    assert "add fix" in out and "add c" not in out, out
+
+
+def case_push_sees_a_commit_made_in_the_same_command():
+    root, view = pushed_project()
+    assert "same command" in push(root, view, "git commit -qam fix && git push")
+    git(root, "merge", "-q", "--no-commit", "--no-ff", "main")
+    assert push(root, view, "git commit --no-edit && git push") == ""
+
+
+def case_push_is_left_alone_when_it_is_not_to_a_ready_pr_of_the_run():
+    root, view = pushed_project()
+    commit(root, "fix")
+    for other in ({"isDraft": True}, {"state": "MERGED"}):
+        assert push(root, {**view, **other}) == "", other
+    assert push(root, None) == ""
+    for command in ("git stash push -m x", "echo 'then git push'", "git status"):
+        assert push(root, view, command) == "", command
+    git(root, "checkout", "-q", "-b", "other")
+    assert push(root, view) == ""
+    assert "add fix" in push(root, view, "git push origin HEAD:feat")
+
+
+def case_push_follows_cd_and_dash_c():
+    root, view = pushed_project()
+    commit(root, "fix")
+    elsewhere = tempfile.mkdtemp(prefix="sail-selftest-")
+    assert push(root, view, f"cd {elsewhere} && git push") == ""
+    assert push(root, view, f"git -C {elsewhere} push") == ""
+    assert "add fix" in push(root, view, f"cd '{root}' && git push", cwd=elsewhere)
+
+
+def case_push_with_an_open_amendment_is_refused_until_the_run_goes_back():
+    root, view = pushed_project(AMEND, isDraft=True)
+    for _ in range(2):
+        assert "`--stage build`" in push(root, view)
+    run(root, "--stage", "build")
+    assert push(root, view) == ""
 
 
 def main():

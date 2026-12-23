@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-status_hook.py - Stop hook for rule 7: from Validate on, every message that ends a turn opens with
-the status line. When this session's Sail run is at Validate or later and the turn's last message
-does not open with it, the hook blocks the stop once and asks for the line alone.
+status_hook.py - Stop hook for Sail. From Validate on, a message that ends a turn carries the status
+line (rule 7), and an `amendment:` line sends the run back to plan or build in the turn it is written.
+When either is missing the hook blocks the stop once and asks for it alone.
 
 The run is the one this session last moved with `sail_next.py --stage` (or named with --feature);
-a session that never ran sail_next.py is left alone, as is a run before Validate or `done`.
+a session that never ran sail_next.py is left alone, as is a run before Validate, at `done`, or whose
+PR is merged or closed. The PR is only looked up when the hook is about to block.
 
 Input: the Stop hook JSON on stdin (cwd, transcript_path, stop_hook_active).
 Output: nothing, or {"decision": "block", "reason": ...}. Always exits 0: a hook error never
@@ -15,10 +16,11 @@ blocks a session.
 import json
 import os
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sail_next import STAGES, first_validate, read_sail, status_line  # noqa: E402
+from sail_next import STAGES, amendment_error, first_validate, read_sail, status_line  # noqa: E402
 
 RUN_RE = re.compile(rb'sail_next\.py[^"\n]*?--feature[ =]+([\w.-]+)|`([\w.-]+)`: stage set to')
 TAIL_BYTES = 2_000_000
@@ -31,6 +33,17 @@ def session_feature(data):
     return found
 
 
+def project_root(cwd):
+    """The nearest folder at or above cwd that holds .specs/features: a session often sits in a subfolder."""
+    d = os.path.abspath(cwd)
+    while not os.path.isdir(os.path.join(d, ".specs", "features")):
+        up = os.path.dirname(d)
+        if up == d:
+            return cwd
+        d = up
+    return d
+
+
 def open_runs(root):
     base = os.path.join(root, ".specs", "features")
     if not os.path.isdir(base):
@@ -41,6 +54,37 @@ def open_runs(root):
         if os.path.isfile(path):
             runs[name] = read_sail(path)[0]
     return runs
+
+
+def session_run(cwd, transcript_path):
+    """(feature, fields, transcript) of the run this session is on, or None."""
+    if not os.path.isfile(transcript_path or ""):
+        return None
+    with open(transcript_path, "rb") as f:
+        data = f.read()
+    if b"sail_next.py" not in data:
+        return None
+    runs = open_runs(project_root(cwd))
+    feature = session_feature(data)
+    if feature not in runs:
+        live = [n for n, fl in runs.items() if fl.get("stage") not in (None, "done")]
+        feature = live[0] if len(live) == 1 else None
+    return (feature, runs[feature], data) if feature else None
+
+
+def stage_order(fields):
+    return [s for s, _ in STAGES.get(fields.get("size", "").upper(), [])]
+
+
+def pr_view(pr):
+    """The PR as GitHub has it now, or {} when gh cannot say."""
+    try:
+        p = subprocess.run(["gh", "pr", "view", pr.split()[0], "--json",
+                            "state,isDraft,headRefName,headRefOid,baseRefName"],
+                           capture_output=True, text=True, timeout=10)
+        return json.loads(p.stdout) if p.returncode == 0 else {}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}
 
 
 def last_message(data):
@@ -68,44 +112,36 @@ def last_message(data):
 
 
 def has_status_line(text, pr):
-    first = next((line for line in text.splitlines() if line.strip()), "")
-    first = first.replace("*", "").replace("`", "")
-    if " · " not in first or "next:" not in first:
-        return False
-    return not pr or "body current" in first or "body updated" in first
+    """Anywhere in the message: asking again for a line that is there but not first only repeats it."""
+    for line in text.replace("*", "").replace("`", "").splitlines():
+        if " · " in line and "next:" in line and (not pr or "body current" in line or "body updated" in line):
+            return True
+    return False
 
 
 def check(hook):
     if hook.get("stop_hook_active"):
         return None
-    path = hook.get("transcript_path") or ""
-    if not os.path.isfile(path):
+    run = session_run(hook.get("cwd") or os.getcwd(), hook.get("transcript_path"))
+    if not run:
         return None
-    with open(path, "rb") as f:
-        data = f.read()
-    if b"sail_next.py" not in data:
+    feature, fields, data = run
+    order, stage, pr = stage_order(fields), fields.get("stage"), fields.get("pr")
+    if stage not in order or stage == "done":
         return None
-    runs = open_runs(hook.get("cwd") or os.getcwd())
-    feature = session_feature(data)
-    if feature not in runs:
-        live = [n for n, fl in runs.items() if fl.get("stage") not in (None, "done")]
-        feature = live[0] if len(live) == 1 else None
-    if not feature:
+    reason = amendment_error(feature, fields, order, fields["size"].upper())
+    if reason:
+        reason = f"Sail scope amendment: {reason}. Move it back now with sail_next.py and follow what it prints."
+    elif order.index(stage) >= order.index(first_validate(order)):
+        text = hook.get("last_assistant_message")
+        if not isinstance(text, str):
+            text = last_message(data)
+        if text.strip() and not has_status_line(text, pr):
+            reason = (f"Sail rule 7: `{feature}` is at `{stage}` and this turn ended without the status "
+                      f"line. Send only that line, filled in, nothing else: {status_line(stage, pr)}")
+    if not reason or (pr and pr_view(pr).get("state") in ("MERGED", "CLOSED")):
         return None
-    fields = runs[feature]
-    size, stage = fields.get("size", "").upper(), fields.get("stage")
-    order = [s for s, _ in STAGES.get(size, [])]
-    if stage not in order or stage == "done" or order.index(stage) < order.index(first_validate(order)):
-        return None
-    text = hook.get("last_assistant_message")
-    if not isinstance(text, str):
-        text = last_message(data)
-    if not text.strip() or has_status_line(text, fields.get("pr")):
-        return None
-    return {"decision": "block",
-            "reason": (f"Sail rule 7: `{feature}` is at `{stage}` and this turn ended without the status "
-                       f"line. Send only that line, filled in, nothing else: "
-                       f"{status_line(stage, fields.get('pr'))}")}
+    return {"decision": "block", "reason": reason}
 
 
 def main():

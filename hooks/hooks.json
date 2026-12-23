@@ -1,5 +1,5 @@
 {
-  "description": "Sail rule 7: a turn that ends from Validate on opens with the status line",
+  "description": "Sail: a turn from Validate on carries the status line; an amendment goes back before the turn ends or a push; a push to a ready PR is asked first",
   "hooks": {
     "Stop": [
       {
@@ -7,6 +7,17 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sail/scripts/status_hook.py\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sail/scripts/push_hook.py\""
           }
         ]
       }

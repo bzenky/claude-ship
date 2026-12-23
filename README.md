@@ -46,7 +46,7 @@ for the full ceremony:
 
 **Few stops.** `sail` takes its own recommendations and keeps going. It stops for you at plan
 approval (M/L only), before the first push and draft PR, before it writes to the tracker, and before
-the PR is marked ready (every push after that stops too). Later pushes to the draft don't stop. Every call it
+the PR is marked ready (every push after that stops too, except a merge of the base you asked for). Later pushes to the draft don't stop. Every call it
 makes for you is recorded as an `assumed:` line (in `sail.md`, or in `request.md` for an S change's
 product decisions), shown with the push question, and listed
 at the top of the final report. It still stops on a one-way door you didn't approve, evidence against
@@ -104,7 +104,8 @@ never replace a fix the rule above asks for. Follow-ups go to the tracker only a
 asked as its own question with its cost, never approved inside a plan's "ok". When the scope grows
 after approval, the run records an `amendment:` line and goes back to plan or build, the goal line is
 rewritten to cover the new scope, and every gate after that runs again for the new commits. Until the
-run moves back, `sail_next.py` fails its report and refuses any other stage move, so scope added late in
+run moves back, `sail_next.py` fails its report and refuses any other stage move, and hooks hold the end
+of the turn once and every push, so scope added late in
 Dock, or after a compaction, can't skip the plan and the gates.
 
 **Habits it holds in every stage:**
@@ -118,7 +119,9 @@ Dock, or after a compaction, can't skip the plan and the gates.
   the PR link and the one next action, and who owns it. With a PR open, the line also says whether the
   PR's title and body still hold, so they are checked every turn, not only after a push. A Stop hook
   checks it: when the session's run is at Validate or later and a turn ends without the line, it asks
-  for the line once.
+  for the line once, unless the PR is already merged or closed.
+- **A ready PR is not pushed to by surprise.** A hook on `git push` refuses a push to a PR that is ready
+  for review once, listing the commits it carries, unless the push only merges the base.
 - **Evidence-labelled replies.** Every claim a decision or the report rests on is marked measured,
   inferred or guess.
 - **State on disk.** Goal, size, base, stage, the PR link, each gate's result and every `assumed:` call live in
@@ -159,7 +162,7 @@ claude plugin update ship@bzenky
 ├── marketplace.json   # lets the repo be added as a marketplace
 └── icon.png           # rendered from assets/icon.svg
 agents/verifier.md
-hooks/hooks.json       # Stop hook: the status line from Validate on
+hooks/hooks.json       # Stop hook (status line, amendments), push hook (ready PRs, amendments)
 skills/
 ├── sail/              # the flow; references/ plan, build, review and principles/ (pstack, MIT); scripts/
 └── the-judge/         # bundled, CC-BY-4.0, see NOTICE.md
