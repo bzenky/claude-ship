@@ -15,7 +15,7 @@
   review_ws.py resolve <state> (--all-mine | <draft id|thread id>...)
 
 Voice flags (lint, or "lint" in drafts.json): --max-lines N --max-chars N --lowercase
---space-before-q --no-emoji --no-jargon --no-fix
+--space-before-q --no-dash --no-exclamation --no-emoji --no-jargon --no-fix
 """
 import fcntl
 import filecmp
@@ -285,7 +285,8 @@ def voice_opts(args):
         if a in ("--max-lines", "--max-chars"):
             o[a[2:]] = int(args[i + 1])
             i += 2
-        elif a in ("--lowercase", "--space-before-q", "--no-emoji", "--no-jargon", "--no-fix"):
+        elif a in ("--lowercase", "--space-before-q", "--no-dash", "--no-exclamation", "--no-emoji", "--no-jargon",
+                   "--no-fix"):
             o[a[2:]] = True
             i += 1
         else:
@@ -296,9 +297,9 @@ def voice_opts(args):
 def text_issues(text, o):
     errs, warns = [], []
     plain = strip_code(text)
-    if "\u2014" in plain or "\u2013" in plain:
+    if o.get("no-dash") and ("\u2014" in plain or "\u2013" in plain):
         errs.append("em/en dash")
-    if "!" in plain:
+    if o.get("no-exclamation") and "!" in plain:
         errs.append("exclamation mark")
     if INTERNAL_ID.search(plain):
         warns.append(f"{INTERNAL_ID.search(plain).group(0)}: an internal id the author never saw, unless it is a real name (F5, D3)")

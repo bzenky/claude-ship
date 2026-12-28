@@ -5,9 +5,9 @@ description: 'Reviews a pull request, chat only, in its own worktree and state f
 
 # Review
 
-One PR per workspace. A workspace owns three things no other run touches: its worktree, its
-`.review/` folder and its test database. Anything shared (a fixed port, a lockfile-wide install) goes
-through a lock.
+One PR per workspace. A workspace owns what no other run touches: its worktree, its `.review/`
+folder and whatever test isolation the profile sets up (a per-PR database, say). Anything shared
+(a fixed port, a lockfile-wide install) goes through a lock.
 
 `<skills>` is this plugin's `skills/` folder; `<ws>` is `python3 <skills>/review/scripts/review_ws.py`.
 
@@ -119,7 +119,7 @@ posted:
 
 Voice: the profile's comment voice, else the user's own voice rules, else the-judge's
 `references/comment-voice.md`. Run `<ws> lint <state>` and fix every ERROR (a line GitHub will refuse,
-dashes, voice breaks); judge each WARN, and reword an internal id like F3 or D1 (a real name such as
+a voice break); judge each WARN, and reword an internal id like F3 or D1 (a real name such as
 the F5 key stays). Show the user each draft's final
 text exactly as it will post, labelled `path:line`, never by id.
 
@@ -155,6 +155,7 @@ its body in `drafts.json` and run `<ws> sync <state>`.
   with `grep` or `tail`.
 - Never review in a checkout another thread may be using, and never write outside `worktree` and
   `state` (locks excepted).
-- Keep the worktree after the run; it serves the re-check. Remove it, and drop its test database,
-  only when the user clearly says so; a word that only looks like "remove" is a question.
+- Keep the worktree after the run; it serves the re-check. Remove it, and drop any per-PR test data
+  the profile set up, only when the user clearly says so; a word that only looks like "remove" is a
+  question.
 - The tier caps the work: no extra stages, levels or subagents beyond the table without asking.

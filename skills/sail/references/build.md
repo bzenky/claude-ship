@@ -70,9 +70,9 @@ and data it really uses.
   matching look.
 - **Defaults.** Walk every entry on the defaults list (Code) the way a user would reach it: hold the
   key down, double-click, submit the form, press back.
-- **When the browser is busy.** If another session holds the browser tool, run the project's own
-  Playwright against the installed Chrome channel. A deployed site that answers headless Chrome with
-  403 may accept a desktop user agent. To catch a navigation without leaving the page, answer it with
+- **When the browser is busy.** If another session holds the browser tool, drive the app with the
+  project's own browser test runner (Playwright or similar) against an installed browser. A deployed
+  site that answers headless Chrome with 403 may accept a desktop user agent. To catch a navigation without leaving the page, answer it with
   an empty 204; an aborted navigation is retried and gets counted twice.
 
 Before Validate, write the `**Walked:**` line: for each screen, what you did and what it showed; for
