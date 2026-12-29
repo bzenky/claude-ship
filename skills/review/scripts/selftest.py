@@ -9,6 +9,7 @@ Exit codes: 0 every case passed, 1 a case failed.
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -52,7 +53,8 @@ def call(fn, *args):
     return sent, out.getvalue(), stop
 
 
-DRAFT = {"id": "c2", "path": "a.py", "line": 3, "body": "off by one", "status": "draft"}
+DRAFT = {"id": "c2", "path": "a.py", "line": 3, "body": "off by one", "status": "draft",
+         "evidence": "ran: pytest a_test.py, red"}
 
 
 def case_post_without_a_summary_sends_no_body():
@@ -86,6 +88,54 @@ def case_reply_refuses_lint_errors_unknown_threads_and_repeats():
                                      (workspace(), "c1", "why?", "already the last comment")):
         sent, _, stop = call(ws.reply, state, target, body)
         assert not sent and why in stop, (sent, stop)
+
+
+def case_a_draft_without_evidence_is_refused_and_evidence_is_not_posted():
+    for evidence in (None, "checked it", "ran: "):
+        sent, out, stop = call(ws.post, workspace(comments=[{**DRAFT, "evidence": evidence}]), None)
+        assert not sent and "no evidence" in out, (evidence, out, stop)
+    sent, _, _ = call(ws.post, workspace(comments=[DRAFT]), None)
+    assert "evidence" not in sent[0][1]["comments"][0], sent
+
+
+def case_new_work_keeps_base_commits_out():
+    origin, main = tempfile.mkdtemp(prefix="review-origin-"), tempfile.mkdtemp(prefix="review-main-")
+
+    def git(*args, ok=True):
+        p = subprocess.run(["git", "-C", main, "-c", "user.name=t", "-c", "user.email=t@example.test",
+                            "-c", "commit.gpgsign=false", *args], capture_output=True, text=True)
+        assert p.returncode == 0 or not ok, p.stderr
+        return p.stdout.strip()
+
+    def commit(name, text, msg):
+        (Path(main) / name).write_text(text)
+        git("add", "-A")
+        git("commit", "-qm", msg)
+        return git("rev-parse", "HEAD")
+
+    subprocess.run(["git", "init", "-q", "--bare", origin], check=True)
+    git("init", "-q", "-b", "main")
+    git("remote", "add", "origin", origin)
+    commit("a", "1\n", "start")
+    git("checkout", "-qb", "feat")
+    old = commit("a", "feat\n", "reviewed")
+    git("checkout", "-q", "main")
+    commit("b", "base\n", "someone else's change")
+    git("checkout", "-q", "feat")
+    git("merge", "-q", "--no-edit", "main")
+    git("checkout", "-q", "main")
+    commit("a", "main\n", "conflicting change")
+    git("push", "-q", "origin", "main")
+    git("checkout", "-q", "feat")
+    git("merge", "main", ok=False)
+    commit("a", "both\n", "merge main again")
+    head = commit("c", "fix\n", "the fix")
+
+    work = ws.new_work(main, 5, "main", old, head)
+    assert not work["force_pushed"] and [c.split(": ")[1] for c in work["commits"]] == ["the fix"], work
+    assert [m["resolved_by_hand"] for m in work["merges"]] == [["a"], []], work
+    git("checkout", "-qb", "rewritten", f"{old}~1")
+    assert ws.new_work(main, 5, "main", old, commit("a", "redone\n", "redone"))["force_pushed"]
 
 
 def main():

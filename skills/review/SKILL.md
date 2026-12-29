@@ -93,7 +93,9 @@ posted, and comments the PR did not need. For each surviving finding:
 
 1. **Re-run its evidence.** Every mutation, repro or count a finding rests on is run again by you,
    through `<ws> run`, not taken from the verifier's table. Measured beats read; a claim you could
-   only read (another OS, prod config) becomes a question, and the draft says it was not run.
+   only read (another OS, prod config) becomes a question, and the draft says it was not run. Write
+   the result as the draft's `evidence`: `ran: <command> - <result>` or `read: <file:line> - <why it was
+   not run>`. It is shown to the user, never posted, and lint refuses a draft without it.
 2. **Narrow it** to the inputs and settings that actually reach it (feature flags, env defaults).
 3. **Is it needed?** Drop "what if someone later..." cases, tests for behaviour already covered, a
    third round on a nit, and anything the ticket rules out of scope.
@@ -114,7 +116,8 @@ posted:
 {"head": "<head the drafts were checked on>", "event": "COMMENT",
  "lint": ["<the profile's voice flags>"],
  "summary": "<review body; pre-existing items folded in; optional when there are comments>",
- "comments": [{"id": "c1", "path": "app/x.rb", "line": 42, "body": "...", "status": "draft"}]}
+ "comments": [{"id": "c1", "path": "app/x.rb", "line": 42, "body": "...",
+               "evidence": "ran: <command> - <result>", "status": "draft"}]}
 ```
 
 Voice: the profile's comment voice, else the user's own voice rules, else the-judge's
@@ -122,7 +125,9 @@ Voice: the profile's comment voice, else the user's own voice rules, else the-ju
 a voice break); judge each WARN, and reword an internal id like F3 or D1 (a real name such as
 the F5 key stays). Show the user each draft's final
 text exactly as it will post, labelled `path:line`, never by id, and the summary labelled "review body
-(posts above the comments)". When the user wants the comments without it, leave `summary` out.
+(posts above the comments)"; leave `summary` out when the user wants only the comments. Under each draft, show its `evidence` line, so the user sees what was
+checked without asking. If they still say "double check", go to the `read:` ones first: run what can be
+run, narrow or drop the rest, and say what changed rather than that all is well.
 
 The user's own PR: findings become fixes or PR-description lines, never draft comments.
 
@@ -139,10 +144,21 @@ its body in `drafts.json` and run `<ws> sync <state>`.
 - **"check updates"**: `<ws> updates <state>` lists new commits since our review, CI, replies on our
   threads and other reviews since. Report it as a table (our comment, the reply, the fix commit) and
   say what a re-check would cover. Don't re-check before the user asks.
-- **Re-check**: `<ws> setup <pr>` moves the worktree to the new head. Run the same tier on
-  `<previous_head>..<head>` plus every open finding. For each fix the author claims, break the fix and
+- **Re-check**: `<ws> setup <pr>` moves the worktree to the new head and prints `since_previous`: the
+  author's own `commits`, and the `merges` of the base with the files `resolved_by_hand`. Run the same
+  tier on those commits (`git show <commit>`), on each merge's hand-made part (`git show --remerge-diff
+  <merge>`), and on every open finding. Code that only came in with a merge was reviewed in its own PR:
+  leave it out, and give each stage this list, not the range `<previous_head>..<head>`. With
+  `force_pushed`, compare the two versions with `git range-diff` first. For each fix the author claims, break the fix and
   run its test; a test that still passes does not cover the fix. Then the pre-post check and new
   drafts as above.
+- **"Approve if it passes"**, said with a review or a re-check, is the approval for that run: don't ask
+  again. It passes when every fix held, no finding is should-fix or worse, no criterion is missing and
+  the checks are green. Then resolve the threads whose fix held, approve, and report both, with any nit
+  listed in the report and not posted. If it does not pass, approve nothing, say what stopped it and
+  show the drafts. **"Approve once CI is green"** adds a wait: read CI with `<ws> updates`, and while it
+  runs use the host's PR watch tool, or say you will pick up when they report it; never poll. A head
+  that moved in the meantime needs a re-check first.
 - **Resolve**: on the user's word, `<ws> resolve <state> <draft id or thread id>...` or `--all-mine`,
   only for threads whose fix held.
 - **Reply**: show the reply's text and, once the user approves it, `<ws> reply <state> <draft id or

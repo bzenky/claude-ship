@@ -7,7 +7,8 @@
   review_ws.py run <state> <name> [--lock L] -- <command...>
                                                     output to <state>/logs/<name>.log, prints exit code and tail
   review_ws.py clean <worktree>                     fails if anything outside .review/ changed
-  review_ws.py lint <state> [voice flags]           checks drafts.json: anchors, voice, overlap with open threads
+  review_ws.py lint <state> [voice flags]           checks drafts.json: evidence, anchors, voice, overlap with
+                                                    open threads
   review_ws.py post <state> [--event E]             lints, checks the head, posts drafts.json as one review;
                                                     --event APPROVE approves with the drafts as its comments
   review_ws.py approve <state> <body>               posts an APPROVE on the checked head; drafts.json untouched
@@ -81,6 +82,31 @@ def fetch_head(main, pr):
     # A ref per PR: FETCH_HEAD is shared, so parallel setups would read each other's fetch.
     git("fetch", "--quiet", "origin", f"+pull/{pr}/head:refs/review/{pr}", cwd=main)
     return git("rev-parse", f"refs/review/{pr}", cwd=main)
+
+
+def new_work(main, pr, base, old, head):
+    """What the author did since `old`: their own commits, apart from the base merges that came with them.
+
+    A merge lists only the files whose content git's own merge would not have produced, which is where
+    the author resolved a conflict or edited by hand; [] is a clean merge, None is a git too old to tell.
+    """
+    base_ref = f"refs/review/{pr}-base"
+    try:
+        git("fetch", "--quiet", "origin", f"+refs/heads/{base}:{base_ref}", cwd=main)
+        merged = subprocess.run(["git", "merge-base", "--is-ancestor", head, base_ref], cwd=main).returncode == 0
+        skip = [] if merged else ["--not", base_ref]
+    except subprocess.CalledProcessError:  # the base branch is gone from the remote
+        skip = []
+    pushed_over = subprocess.run(["git", "merge-base", "--is-ancestor", old, head], cwd=main).returncode != 0
+    own = git("log", "--no-merges", "--format=%h %an: %s", f"{old}..{head}", *skip, cwd=main).splitlines()
+    merges = []
+    for line in git("log", "--merges", "--format=%h %s", f"{old}..{head}", *skip, cwd=main).splitlines():
+        try:
+            files = git("show", "--remerge-diff", "--format=", "--name-only", line.split()[0], cwd=main).splitlines()
+        except subprocess.CalledProcessError:
+            files = None
+        merges.append({"commit": line, "resolved_by_hand": files})
+    return {"force_pushed": pushed_over, "commits": own, "merges": merges}
 
 
 def load(path, default):
@@ -170,6 +196,7 @@ def setup_one(ref, me):
                                      Path.home() / ".claude" / "review-profiles" / f"{repo}.md") if c.exists()), None)
     return {"pr": int(pr), "worktree": str(wt), "state": str(state), "head": head, "base": meta["baseRefName"],
             "reused": reused, "round": len(rounds), "previous_head": previous, "main": str(main),
+            "since_previous": new_work(main, pr, meta["baseRefName"], previous, head) if previous else None,
             "profile": profile, "activity": activity(main, pr, me)}
 
 
@@ -343,6 +370,8 @@ def lint_drafts(state, wt, main, pr, extra):
         errs, warns = text_issues(c["body"], o)
         if c["line"] not in ok.get(c["path"], set()):
             errs.append("line is not in the PR diff, GitHub will refuse it")
+        if not re.match(r"(ran|read): \S", c.get("evidence") or ""):
+            errs.append('no evidence; add "evidence": "ran: <command and result>" or "read: <what, and why not run>"')
         lines = [l for l in c["body"].splitlines() if l.strip()]
         if "max-lines" in o and len(lines) > o["max-lines"]:
             warns.append(f"{len(lines)} lines, voice says at most {o['max-lines']}")
@@ -466,7 +495,7 @@ def updates(state):
     status = load(state / "status.json", {})
     last = next((r for r in reversed(status["rounds"]) if r.get("review_id")), None)
     me = viewer()
-    view = gh_json("pr", "view", str(pr), "--json", "reviews,statusCheckRollup,isDraft,reviewDecision,state", cwd=main)
+    view = gh_json("pr", "view", str(pr), "--json", "reviews,statusCheckRollup,isDraft,reviewDecision,state,baseRefName", cwd=main)
     if not last:
         # Posted before this workspace kept status.json: start from our latest review on GitHub.
         own = [r for r in view["reviews"] if r["author"]["login"] == me]
@@ -474,11 +503,7 @@ def updates(state):
             sys.exit("no review of ours on this PR yet")
         last = {"head": own[-1]["commit"]["oid"], "posted_at": own[-1]["submittedAt"]}
     head = fetch_head(main, pr)
-    try:
-        git("merge-base", "--is-ancestor", last["head"], head, cwd=main)
-        commits = git("log", "--format=%h %an: %s", f"{last['head']}..{head}", cwd=main).splitlines()
-    except subprocess.CalledProcessError:
-        commits = ["force-pushed: the reviewed head is no longer an ancestor"]
+    work = new_work(main, pr, view["baseRefName"], last["head"], head)
     ours = {c["thread_id"] for r in status["rounds"] for c in r.get("comments", []) if c.get("thread_id")}
     mine = []
     for t in threads(main, pr):
@@ -489,7 +514,7 @@ def updates(state):
                          "replies": [{"by": n["author"]["login"], "body": n["body"][:300]} for n in nodes[1:]]})
     since = [{"by": r["author"]["login"], "state": r["state"], "at": r["submittedAt"]} for r in view["reviews"]
              if r["submittedAt"] > last["posted_at"] and r["author"]["login"] != me]
-    print(json.dumps({"reviewed_head": last["head"], "head": head, "new_commits": commits,
+    print(json.dumps({"reviewed_head": last["head"], "head": head, "since_review": work,
                       "pr": {k: view[k] for k in ("state", "isDraft", "reviewDecision")},
                       "ci": ci_summary(view["statusCheckRollup"]), "our_threads": mine,
                       "other_reviews_since": since}, indent=2))
