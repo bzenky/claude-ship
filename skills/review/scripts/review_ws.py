@@ -8,8 +8,11 @@
                                                     output to <state>/logs/<name>.log, prints exit code and tail
   review_ws.py clean <worktree>                     fails if anything outside .review/ changed
   review_ws.py lint <state> [voice flags]           checks drafts.json: anchors, voice, overlap with open threads
-  review_ws.py post <state> [--event E]             lints, checks the head, posts drafts.json as one review
+  review_ws.py post <state> [--event E]             lints, checks the head, posts drafts.json as one review;
+                                                    --event APPROVE approves with the drafts as its comments
   review_ws.py approve <state> <body>               posts an APPROVE on the checked head; drafts.json untouched
+  review_ws.py reply <state> <draft id|thread id> <body>
+                                                    lints the body, then answers in that review thread
   review_ws.py sync <state>                         pushes edited bodies of posted drafts to GitHub
   review_ws.py updates <state>                      new commits, CI, replies on our threads, other reviews
   review_ws.py resolve <state> (--all-mine | <draft id|thread id>...)
@@ -365,7 +368,7 @@ def lint(state, extra):
 
 def send_review(state, main, pr, head, event, body, todo):
     """Posts one review and records it at once, so a failure after the POST never leads to a second post."""
-    payload = {"commit_id": head, "event": event, "body": body,
+    payload = {"commit_id": head, "event": event, **({"body": body} if body else {}),
                "comments": [{"path": c["path"], "line": c["line"], "side": "RIGHT", "body": c["body"]} for c in todo]}
     o, r = owner_repo(main)
     review = gh_json("api", "-X", "POST", f"repos/{o}/{r}/pulls/{pr}/reviews", "--input", "-", stdin=json.dumps(payload))
@@ -397,6 +400,8 @@ def post(state, event):
     if d.get("review_id") and not todo:
         sys.exit(f"nothing left to post: review {d['review_id']} already holds these drafts")
     event = event or d.get("event", "COMMENT")
+    if event != "APPROVE" and not todo and not d.get("summary"):
+        sys.exit("nothing to post: no open draft and no summary")
     review, status, rnd = send_review(state, main, pr, head, event, d.get("summary", ""), todo)
     for c in todo:
         c["status"] = "posted"
@@ -444,7 +449,7 @@ def sync(state):
     n = 0
     if d.get("review_id"):
         live = gh_json("api", f"repos/{o}/{r}/pulls/{pr}/reviews/{d['review_id']}")
-        if live["body"] != d.get("summary", ""):
+        if d.get("summary") and live["body"] != d["summary"]:
             gh_json("api", "-X", "PUT", f"repos/{o}/{r}/pulls/{pr}/reviews/{d['review_id']}", "-f", f"body={d['summary']}")
             n += 1
     for c in d.get("comments", []):
@@ -490,10 +495,33 @@ def updates(state):
                       "other_reviews_since": since}, indent=2))
 
 
+def threads_by_draft(state):
+    status = load(state / "status.json", {})
+    return {c["id"]: c["thread_id"] for r in status["rounds"] for c in r.get("comments", []) if c.get("thread_id")}
+
+
+def reply(state, target, body):
+    state, wt, main, pr = ctx(state)
+    errs, warns = text_issues(body, voice_opts(load(state / "drafts.json", {}).get("lint", [])))
+    print("\n".join([f"ERROR reply: {e}" for e in errs] + [f"WARN  reply: {w}" for w in warns]))
+    if errs or not body.strip():
+        sys.exit("lint errors in the reply" if errs else "empty reply")
+    tid = threads_by_draft(state).get(target, target)
+    thread = next((t for t in threads(main, pr) if t["id"] == tid), None)
+    if not thread:
+        sys.exit(f"no thread {target} on #{pr}")
+    last = thread["comments"]["nodes"][-1]
+    if last["author"]["login"] == viewer() and last["body"].strip() == body.strip():
+        sys.exit("that reply is already the last comment on the thread")
+    out = gh_json("api", "graphql", "-f", "query=mutation($t:ID!,$b:String!){addPullRequestReviewThreadReply("
+                  "input:{pullRequestReviewThreadId:$t,body:$b}){comment{url}}}", "-f", f"t={tid}", "-f", f"b={body}")
+    print(f"replied on {thread['path']}:{thread['line']}: "
+          f"{out['data']['addPullRequestReviewThreadReply']['comment']['url']}")
+
+
 def resolve(state, targets):
     state, wt, main, pr = ctx(state)
-    status = load(state / "status.json", {})
-    by_draft = {c["id"]: c["thread_id"] for r in status["rounds"] for c in r.get("comments", []) if c.get("thread_id")}
+    by_draft = threads_by_draft(state)
     me = viewer()
     live = {t["id"]: t for t in threads(main, pr)}
     if targets == ["--all-mine"]:
@@ -530,6 +558,8 @@ if __name__ == "__main__":
         post(a[1], a[3] if len(a) == 4 else None)
     elif cmd == ["approve"] and len(a) == 3:
         approve(a[1], a[2])
+    elif cmd == ["reply"] and len(a) == 4:
+        reply(a[1], a[2], a[3])
     elif cmd == ["sync"] and len(a) == 2:
         sync(a[1])
     elif cmd == ["updates"] and len(a) == 2:

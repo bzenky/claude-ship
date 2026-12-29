@@ -113,7 +113,7 @@ posted:
 ```json
 {"head": "<head the drafts were checked on>", "event": "COMMENT",
  "lint": ["<the profile's voice flags>"],
- "summary": "<review body; pre-existing items folded in>",
+ "summary": "<review body; pre-existing items folded in; optional when there are comments>",
  "comments": [{"id": "c1", "path": "app/x.rb", "line": 42, "body": "...", "status": "draft"}]}
 ```
 
@@ -121,7 +121,8 @@ Voice: the profile's comment voice, else the user's own voice rules, else the-ju
 `references/comment-voice.md`. Run `<ws> lint <state>` and fix every ERROR (a line GitHub will refuse,
 a voice break); judge each WARN, and reword an internal id like F3 or D1 (a real name such as
 the F5 key stays). Show the user each draft's final
-text exactly as it will post, labelled `path:line`, never by id.
+text exactly as it will post, labelled `path:line`, never by id, and the summary labelled "review body
+(posts above the comments)". When the user wants the comments without it, leave `summary` out.
 
 The user's own PR: findings become fixes or PR-description lines, never draft comments.
 
@@ -144,6 +145,10 @@ its body in `drafts.json` and run `<ws> sync <state>`.
   drafts as above.
 - **Resolve**: on the user's word, `<ws> resolve <state> <draft id or thread id>...` or `--all-mine`,
   only for threads whose fix held.
+- **Reply**: show the reply's text and, once the user approves it, `<ws> reply <state> <draft id or
+  thread id> "<text>"`. It is linted like a draft. Never reply with `gh api` by hand.
+- **Approve with comments**: when the approval carries drafts, `<ws> post <state> --event APPROVE` posts
+  both as one review, with every check `post` makes.
 - **Approve**: on the user's word, `<ws> approve <state> "<short summary>"`. It approves the head the
   worktree was checked on and leaves `drafts.json` alone, so earlier comments can still be synced.
 
