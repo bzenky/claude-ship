@@ -15,10 +15,17 @@ sail.md holds one `key: value` per line (a leading `- ` is fine):
     base: <base branch>
     stage: <one of the stages below for that size>
     assumed: <decision> - <why>        (any number)
+    fixed: <finding> - <size>, <files> (any number; a finding fixed in this PR, not a decision)
     gate: <name> - <ran|skipped|red> - found <n> - <result or why>   (any number)
-    pr: <url>                          (once the draft PR is open)
+    event: <what happened in Dock>     (any number: a push, a CI result, a bot or human review, a merge)
+    pr: <url>                          (once the draft PR is open; only the URL)
     amendment: <n> - <new scope> - user: "<their words>"   (one per scope growth after approval)
     reopened: amendment <n> - <stage>  (written by --stage, never by hand)
+    closed: <url>                      (written when that PR is seen merged or closed, never by hand)
+
+A gate's name is one of GATES, or `project/<name>` for a gate or step the project names. A second run
+of the same gate keeps the name and says what it covered in parentheses: `gate: verifier (round 2) - ...`.
+Any other name is warned about, and from the PR stage on the report lists the gates that have no line.
 
 An S change keeps its product decisions as `assumed:` lines in request.md, where the judge reads
 them; the report counts and lists the `assumed:` lines of both files.
@@ -40,13 +47,18 @@ rule, so a run that never calls this script again is still held: status_hook.py 
 push_hook.py before a push. Scope growth written under another key (`decision: scope amendment ...`)
 fails the report too.
 
+An open run whose PR is merged or closed on GitHub is moved to `done`, here and by status_hook.py, once
+per PR: a run moved back afterwards stays open. When `gh` cannot say, nothing is moved.
+
 Exit codes: 0 read or moved, 1 a sail.md is missing a field or names an unknown size or stage,
 2 --stage could not be applied (no such run, several open runs without --feature, or an unknown stage).
 """
 
 import argparse
+import json
 import os
 import re
+import subprocess
 import sys
 
 from specs import APPROVED_RE, FIX_DONE_RE, REVIEW_SENT_RE, owes_walk, read_lines, routes, walked, has_screen
@@ -66,7 +78,7 @@ ML = [
     ("validate/7-reround", "if a fix changed behaviour: tests, re-walk, one scoped verifier round"),
     ("validate/8-commands", "the repo's test, build and lint commands pass at HEAD"),
     ("pr", "stop before the first push with the gate checklist and the `assumed:` list, then the draft PR, `pr:` and Handoff"),
-    ("dock", "answer review comments and failing checks, push to the draft, stop at \"mark it ready?\""),
+    ("dock", "answer review comments and failing checks, push to the draft, stop at \"mark it ready?\" with the gate checklist"),
     ("done", ""),
 ]
 S = [
@@ -79,12 +91,24 @@ XS = [
     ("build", "the change, committed"),
     ("validate/xs", "tests for touched files, `/code-review low` in a new sub-agent, one look at the screen or route"),
     ("pr", "stop before the first push with the gate checklist and the `assumed:` list, then the draft PR and `pr:`"),
-    ("dock", "answer review comments and failing checks, push to the draft, stop at \"mark it ready?\""),
+    ("dock", "answer review comments and failing checks, push to the draft, stop at \"mark it ready?\" with the gate checklist"),
     ("done", ""),
 ]
 STAGES = {"XS": XS, "S": S, "M": ML, "L": ML}
+GATES = {
+    "XS": ["tests", "code-review"],
+    "S": ["tests", "walk", "shared-output", "code-review", "judge", "verifier", "repo-commands"],
+    "M": ["plan-break", "tests", "walk", "shared-output", "fresh-review", "code-review", "judge", "verifier",
+          "repo-commands"],
+}
+GATES["L"] = GATES["M"]
+GATE_RE = re.compile(r"^(" + "|".join(GATES["M"]) + r"|project/[\w.-]+)(?:\s*\([^)]*\))?\s+-\s+"
+                     r"(?:(?:ran|red)\s+-\s+found\s+\d+\b|skipped\s+-\s+\S)")
+# `assumed: fixed ... in this PR` is how runs before the `fixed:` key wrote it.
+OLD_FIXED_RE = re.compile(r"^fixed\b.*\bin this PR\b", re.IGNORECASE)
+EVENTS_SHOWN = 5
 SPEC_STAGES = {"build", "validate/0-rebase", "validate/1-shared", "validate/2-review"}
-FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|gate|pr|amendment|reopened)\s*:\s*(.*)$",
+FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|fixed|gate|event|pr|amendment|reopened|closed)\s*:\s*(.*)$",
                       re.IGNORECASE)
 MISFILED_RE = re.compile(r"^(?:-\s+)?(?!amendment\b|reopened\b|goal\b)\w+\s*:\s*scope amendment\b", re.IGNORECASE)
 AMEND_TARGET = {"XS": "build", "S": "build", "M": "plan", "L": "plan"}
@@ -92,16 +116,24 @@ STAGE_LINE_RE = re.compile(r"^(?:-\s+)?stage\s*:.*$", re.IGNORECASE | re.MULTILI
 
 
 def read_sail(path):
-    fields, assumed, gates = {"amendment": 0, "reopened": 0}, [], []
+    fields, assumed, gates = {"amendment": 0, "reopened": 0, "fixed": 0, "events": [], "closed": []}, [], []
     for line in read_lines(path):
         m = FIELD_RE.match(line)
         if not m:
             continue
         key, value = m.group(1).lower(), m.group(2).strip()
-        if key == "assumed":
+        if key == "fixed" or (key == "assumed" and OLD_FIXED_RE.match(value)):
+            fields["fixed"] += 1
+        elif key == "assumed":
             assumed.append(value)
         elif key == "gate":
             gates.append(value)
+        elif key == "event":
+            fields["events"].append(value)
+        elif key == "closed":
+            fields["closed"].append(value)
+        elif key == "pr" and fields.get("pr") and not value.startswith("http"):
+            fields["events"].append(value)  # a note filed under `pr:` must not hide the URL
         elif key in ("amendment", "reopened"):
             fields[key] += 1
         else:
@@ -147,6 +179,72 @@ def spec_next(feature_dir, size):
     if not os.path.isfile(os.path.join(feature_dir, "review.md")):
         return f"the review was sent at {sent.group(1)}; wait for it, then make the one fix pass"
     return "make the one fix pass, write `**Fix pass:** done - <what it changed>` in plan.md, commit"
+
+
+def pr_view(pr):
+    """The PR as GitHub has it now, or {} when gh cannot say."""
+    try:
+        p = subprocess.run(["gh", "pr", "view", pr.split()[0], "--json",
+                            "state,isDraft,headRefName,headRefOid,baseRefName"],
+                           capture_output=True, text=True, timeout=10)
+        return json.loads(p.stdout) if p.returncode == 0 else {}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}
+
+
+def write_stage(path, stage, extra=()):
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if STAGE_LINE_RE.search(text):
+        text = STAGE_LINE_RE.sub(f"stage: {stage}", text, count=1)
+    else:
+        text = text.rstrip("\n") + f"\nstage: {stage}\n"
+    for line in extra:
+        text = text.rstrip("\n") + f"\n{line}\n"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def close_if_over(path, fields):
+    """Move the run to `done` when its PR is merged or closed; return the PR's state then, else None."""
+    pr = (fields.get("pr") or "").split()
+    if not pr or not pr[0].startswith("http") or fields.get("stage") == "done" or pr[0] in fields["closed"]:
+        return None
+    state = pr_view(pr[0]).get("state")
+    if state not in ("MERGED", "CLOSED"):
+        return None
+    write_stage(path, "done", [f"closed: {pr[0]}"])
+    return state.lower()
+
+
+def close_finished(root):
+    """Close every open run whose PR is over; return the names of the runs it closed."""
+    base = os.path.join(root, ".specs", "features")
+    closed = []
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        path = os.path.join(base, name, "sail.md")
+        if os.path.isfile(path):
+            state = close_if_over(path, read_sail(path)[0])
+            if state:
+                print(f"`{name}`: its PR is {state}, run moved to done")
+                closed.append(name)
+    return closed
+
+
+def gate_lines(feature, size, stage, order, gates):
+    """The gate checklist, then the names that cannot be compared and the gates with no line."""
+    out = [f"  gate: {g}" for g in gates]
+    bad = [g for g in gates if not GATE_RE.match(g)]
+    if bad:
+        out.append(f"  WARN {len(bad)} gate line(s) not in the form `<name> (<scope>) - <ran|skipped|red> - found <n> - "
+                   f"<result>`, first: `{bad[0][:60]}`. Names: {', '.join(GATES['M'])}, project/<name>; "
+                   "a push, CI result, review or merge is an `event:` line")
+    if order.index(stage) >= order.index("pr"):
+        seen = {re.split(r"\s+-\s+|\s*\(", g, maxsplit=1)[0] for g in gates}
+        missing = [g for g in GATES[size] if g not in seen]
+        if missing:
+            out.append(f"  WARN no gate line for: {', '.join(missing)}; rename the line if it ran under another name, else run it or record why it was skipped")
+    return out
 
 
 def unentered(fields):
@@ -220,7 +318,13 @@ def report(root):
             out.append(f"  pr: {fields['pr']}")
         if stage in order[order.index(first_validate(order)):]:
             out.append(f"  status line: {status_line(stage, fields.get('pr'))}")
-        out += [f"  gate: {g}" for g in gates]
+        out += gate_lines(feature, size, stage, order, gates)
+        events = fields["events"]
+        if len(events) > EVENTS_SHOWN:
+            out.append(f"  {len(events) - EVENTS_SHOWN} earlier events in sail.md")
+        out += [f"  event: {e}" for e in events[-EVENTS_SHOWN:]]
+        if fields["fixed"]:
+            out.append(f"  {fields['fixed']} findings fixed in this PR (sail.md), not decisions")
         out += [f"  assumed ({src}): {a}" for a, src in decisions]
         if size != "XS" and stage in SPEC_STAGES:
             step = spec_next(os.path.join(base, feature), size)
@@ -267,16 +371,8 @@ def set_stage(root, stage, feature=None):
         skipped = ", ".join(order[at + 1:order.index(stage)])
         return (f"`{feature}`: `{current or 'no stage'}` -> `{stage}` skips {skipped}; "
                 f"move to `{nxt}` first and do or decide what it owes")
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
-    if STAGE_LINE_RE.search(text):
-        text = STAGE_LINE_RE.sub(f"stage: {stage}", text, count=1)
-    else:
-        text = text.rstrip("\n") + f"\nstage: {stage}\n"
-    for k in range(fields["reopened"] + 1, fields["reopened"] + reopen + 1):
-        text = text.rstrip("\n") + f"\nreopened: amendment {k} - {stage}\n"
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
+    write_stage(path, stage, [f"reopened: amendment {k} - {stage}"
+                              for k in range(fields["reopened"] + 1, fields["reopened"] + reopen + 1)])
     print(f"`{feature}`: stage set to {stage}")
     if fields.get("pr") and stage != "done" and order.index(stage) < at:
         print(f"`{feature}`: scope amendment on an open PR: every stage from {stage} to dock runs again, "
@@ -293,8 +389,16 @@ def main(argv=None):
     args = p.parse_args(argv)
     if args.feature and not args.stage:
         p.error("--feature only goes with --stage")
+    closed = close_finished(args.root)
     if args.stage:
-        err = set_stage(args.root, args.stage, args.feature)
+        target = args.feature or (closed[0] if len(closed) == 1 else None)
+        if target not in closed:
+            err = set_stage(args.root, args.stage, args.feature)
+        elif args.stage == "done":
+            err = None
+        else:
+            err = (f"`{target}`: its PR is over, so the run was closed instead of moved to `{args.stage}`; "
+                   f"to reopen it for new work, run `--stage {args.stage} --feature {target}` again")
         if err:
             print(f"ERROR {err}")
             return 2

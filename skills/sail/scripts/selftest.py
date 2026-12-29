@@ -60,8 +60,8 @@ def project(runs):
     return root
 
 
-def run(root, *args, script=SCRIPT):
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+def run(root, *args, script=SCRIPT, view=None):
+    env = hook_env(root, view)
     p = subprocess.run([sys.executable, script, "--root", root, *args],
                        capture_output=True, text=True, env=env)
     return p.returncode, p.stdout + p.stderr
@@ -484,8 +484,55 @@ def case_hook_accepts_the_line_below_the_answer():
 def case_hook_leaves_a_merged_or_closed_pr_alone():
     root = dock_project("")
     path = transcript(root, "Here is the answer.")
-    for state, blocks in (("MERGED", False), ("CLOSED", False), ("OPEN", True)):
-        assert bool(hook(root, path, view={"state": state})) == blocks, state
+    assert hook(root, path, view={"state": "OPEN"}) != ""
+    for state in ("MERGED", "CLOSED"):
+        root = dock_project("")
+        assert hook(root, transcript(root, DOCK_LINE), view={"state": state}) == "", state
+        assert stage_of(root, "list-filter") == "done", state
+
+
+def case_merged_pr_closes_the_run_once():
+    root, over = dock_project(""), {"state": "MERGED"}
+    assert "moved to done" not in run(root, view={"state": "OPEN"})[1]
+    assert "moved to done" not in run(root)[1] and stage_of(root, "list-filter") == "dock"
+    code, out = run(root, "--stage", "build", view=over)
+    assert code == 2 and "closed instead of moved" in out and stage_of(root, "list-filter") == "done", out
+    code, out = run(root, "--stage", "build", "--feature", "list-filter", view=over)
+    assert code == 0 and stage_of(root, "list-filter") == "build", out
+    code, out = run(root, view=over)
+    assert code == 0 and stage_of(root, "list-filter") == "build", out
+
+
+def case_done_on_a_merged_pr_leaves_the_other_open_run_alone():
+    root = project({"list-filter": {"sail.md": S_RUN.replace("validate/1-shared", "dock") + "pr: https://example.test/pr/7\n"},
+                    "other": {"sail.md": XS_RUN}})
+    code, out = run(root, "--stage", "done", view={"state": "MERGED"})
+    assert code == 0 and stage_of(root, "list-filter") == "done" and stage_of(root, "other") == "build", out
+
+
+def case_a_note_under_pr_keeps_the_url():
+    code, out = run(dock_project("pr: ready for review 2026-01-02\n"))
+    assert "pr: https://example.test/pr/7" in out and "event: ready for review" in out, out
+
+
+def case_gate_names_are_checked_and_missing_gates_listed():
+    good = "".join(f"gate: {g} - ran - found 0 - ok\n" for g in
+                   ("tests", "walk", "shared-output", "code-review", "judge", "verifier (round 2)", "project/audit"))
+    code, out = run(dock_project(good + "gate: repo-commands - skipped - docs only\n"))
+    assert code == 0 and "WARN" not in out, out
+    code, out = run(dock_project(good + "gate: push abc123 - checks green\n"))
+    assert code == 0 and "WARN 1 gate line(s)" in out and "`push abc123" in out, out
+    assert "no gate line for: repo-commands;" in out, out
+    code, out = run(s_project())
+    assert "no gate line" not in out, out
+
+
+def case_fixes_and_old_events_stay_out_of_the_decisions():
+    extra = "fixed: held Enter - XS, form.py\nassumed: fixed the label in this PR - XS, form.py\n"
+    code, out = run(dock_project(extra + "assumed: fixed fee kept - the ticket says so\n"
+                                 + "".join(f"event: push {i}\n" for i in range(7))))
+    assert "8 assumed" in out and "2 findings fixed in this PR" in out and "held Enter" not in out, out
+    assert "fixed fee kept" in out and "2 earlier events" in out and "push 6" in out and "push 1\n" not in out, out
 
 
 def case_hook_finds_the_run_from_a_subfolder():

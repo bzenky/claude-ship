@@ -6,7 +6,8 @@ When either is missing the hook blocks the stop once and asks for it alone.
 
 The run is the one this session last moved with `sail_next.py --stage` (or named with --feature);
 a session that never ran sail_next.py is left alone, as is a run before Validate, at `done`, or whose
-PR is merged or closed. The PR is only looked up when the hook is about to block.
+PR is merged or closed. When the PR of a run at `pr` or `dock` is over, the hook moves that run to `done`,
+since nothing else may run in that worktree again.
 
 Input: the Stop hook JSON on stdin (cwd, transcript_path, stop_hook_active).
 Output: nothing, or {"decision": "block", "reason": ...}. Always exits 0: a hook error never
@@ -16,11 +17,10 @@ blocks a session.
 import json
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sail_next import STAGES, amendment_error, first_validate, read_sail, status_line  # noqa: E402
+from sail_next import STAGES, amendment_error, close_if_over, first_validate, pr_view, read_sail, status_line  # noqa: E402
 
 RUN_RE = re.compile(rb'sail_next\.py[^"\n]*?--feature[ =]+([\w.-]+)|`([\w.-]+)`: stage set to')
 TAIL_BYTES = 2_000_000
@@ -76,17 +76,6 @@ def stage_order(fields):
     return [s for s, _ in STAGES.get(fields.get("size", "").upper(), [])]
 
 
-def pr_view(pr):
-    """The PR as GitHub has it now, or {} when gh cannot say."""
-    try:
-        p = subprocess.run(["gh", "pr", "view", pr.split()[0], "--json",
-                            "state,isDraft,headRefName,headRefOid,baseRefName"],
-                           capture_output=True, text=True, timeout=10)
-        return json.loads(p.stdout) if p.returncode == 0 else {}
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return {}
-
-
 def last_message(data):
     """The text the turn ended with: the text blocks after its last tool call."""
     texts = []
@@ -129,6 +118,10 @@ def check(hook):
     order, stage, pr = stage_order(fields), fields.get("stage"), fields.get("pr")
     if stage not in order or stage == "done":
         return None
+    if pr and order.index(stage) >= order.index("pr"):
+        path = os.path.join(project_root(hook.get("cwd") or os.getcwd()), ".specs", "features", feature, "sail.md")
+        if close_if_over(path, fields):
+            return None
     reason = amendment_error(feature, fields, order, fields["size"].upper())
     if reason:
         reason = f"Sail scope amendment: {reason}. Move it back now with sail_next.py and follow what it prints."

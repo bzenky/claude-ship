@@ -25,7 +25,7 @@ INTAKE → PLAN → BUILD → VALIDATE → PR → DOCK
 | --- | --- | --- |
 | `sail` skill | `/ship:sail` | Runs the whole flow for one change |
 | `the-judge` skill (bundled) | `/ship:the-judge` | Evidence-first code review that `sail` runs as its last review pass |
-| `review` skill | `/ship:review` | Reviews a PR chat-only in its own worktree and state folder (plus the test isolation your profile sets up), so reviews in parallel threads don't collide; re-checks every finding before drafting, lints drafts against your comment voice, posts exactly what you saw, then handles updates, re-checks, resolves and approvals; repo specifics come from `.claude/review-profile.md` in the repo or `~/.claude/review-profiles/<repo>.md` |
+| `review` skill | `/ship:review` | Reviews a PR chat-only in its own worktree and state folder (plus the test isolation your profile sets up), so reviews in parallel threads don't collide; re-checks every finding before drafting, lints drafts against your comment voice, posts exactly what you saw, then handles updates, replies, re-checks, resolves and approvals; repo specifics come from `.claude/review-profile.md` in the repo or `~/.claude/review-profiles/<repo>.md` |
 | `verifier` agent | spawned by `sail` | Tries to refute the-judge's findings with evidence and mutations, then hunts the diff for missed blockers |
 
 ## How `sail` works
@@ -78,8 +78,8 @@ steer it:
 A test that flips on the same code gets five runs, then goes on the known-failures list as flaky
 (or is fixed, when the base is green), instead of looping until it looks stable.
 
-Each gate's result goes on a `gate:` line in `sail.md` with how many findings led to a change, and
-the push question and final report show that list, so whether a gate ran is never left to memory and
+Each gate's result goes on a `gate:` line in `sail.md`, under a fixed name, with how many findings led
+to a change. The push question, the "mark it ready?" question and the final report show that list, so whether a gate ran is never left to memory and
 later runs show which gates earn their cost.
 
 **Dock.** Once the draft PR is open, `sail` watches it: it fixes valid review comments and answers the
@@ -91,7 +91,7 @@ a screen, route or job the diff didn't touch, goes back through the scope amendm
 XS and you approve it in Dock.
 
 **Follow-ups are the exception.** Every finding, nits and review notes included, is fixed in the PR in
-its own commit and recorded as `assumed:`. It becomes a follow-up only when the fix is bigger than S,
+its own commit and recorded as `fixed:`, apart from the decisions. It becomes a follow-up only when the fix is bigger than S,
 another open ticket owns it, or it sits outside what the change touches: not in the diff, not in code
 the changed behaviour runs through, and not another copy of the defect the request fixes. "Pre-existing"
 never keeps a finding out on its own. A finding that needs a product call is fixed on the
@@ -118,7 +118,7 @@ Dock, or after a compaction, can't skip the plan and the gates.
   the PR link and the one next action, and who owns it. With a PR open, the line also says whether the
   PR's title and body still hold, so they are checked every turn, not only after a push. A Stop hook
   checks it: when the session's run is at Validate or later and a turn ends without the line, it asks
-  for the line once, unless the PR is already merged or closed.
+  for the line once. A run whose PR was merged or closed is moved to `done` for you.
 - **A ready PR is not pushed to by surprise.** A hook on `git push` refuses a push to a PR that is ready
   for review once, listing the commits it carries, unless the push only merges the base.
 - **Evidence-labelled replies.** Every claim a decision or the report rests on is marked measured,

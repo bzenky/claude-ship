@@ -35,7 +35,8 @@ Everywhere else, take the recommendation and keep going: the size, the base bran
 handoff, an S or XS change's product decisions, each commit, each fix, each push to the draft. Write each decision the user
 did not make as `assumed: <decision> - <why>` in the turn you make it: in `sail.md`, except an S
 change's product decisions, which go in `request.md` (see Plan) and only there. `sail_next.py`
-lists both files' `assumed:` lines; that list goes at the top of the final report.
+lists both files' `assumed:` lines; that list goes at the top of the final report. A finding you fixed
+is not a decision: it gets a `fixed:` line instead (follow-ups rule, below).
 
 Stop anyway, whatever the mode, when:
 
@@ -149,7 +150,7 @@ When a principle changed a decision, name it and the choice it changed, in the r
 decision. Cite only files you read in this session.
 
 **Follow-ups are the exception.** Every finding is fixed in this PR, in its own commit, recorded as
-`assumed: fixed <finding> in this PR - <size>, <files>`. That covers any pass, a reviewer's note,
+`fixed: <finding> - <size>, <files>` in `sail.md`, which the report only counts. That covers any pass, a reviewer's note,
 a nit the judge or verifier left, and a review comment. A finding becomes a follow-up only when one
 of these holds:
 
@@ -238,6 +239,7 @@ Move the run as each stage and each Validate step starts with
 new stage owes, and refuses a stage the size does not have or a move that skips one. Move one stage
 at a time, including a conditional step such as `validate/1-shared`: enter it, then decide there
 whether it applies. Moving back for a re-round and `--stage done` to end the run are always allowed.
+A run whose PR was merged or closed moves to `done` by itself, here or in the Stop hook, once per PR.
 On resume, run `sail_next.py` without `--stage`. Both forms print the goal, what the current stage
 owes, the stage after it, the gates, every `assumed:` line from `sail.md` and `request.md`, and from
 build through the fresh review the walk, review or fix pass the run lines still owe. It exits 1 on a
@@ -356,12 +358,17 @@ some releases, labels or bases; check which ones apply to this change at intake 
 `assumed:`. Each one that applies is a gate, and it runs in Dock before the "mark it ready?" stop.
 
 **Gate checklist.** Keep one line per gate in `sail.md` as `gate: <name> - <ran|skipped|red> - found
-<n> - <result or why skipped>`, written when the gate finishes: for M/L the plan-break round, then
-tests for touched files, walk, shared-output tests, fresh reviewer (M/L), code-review, judge,
-verifier, the repo's commands, the project's gates, and its steps before ready. XS lists the gates it runs. `found` counts what
-that gate turned up that led to a change - a fix, a criterion, a question - not notes or refuted
-claims, so later runs show which gates earn their cost. The push question and the final report show
-this list as it is in the file, so whether a gate ran is never left to memory.
+<n> - <result or why skipped>`, written when the gate finishes. The names are fixed, so runs can be
+compared: `plan-break` and `fresh-review` (M/L), `tests` (touched files), `walk`, `shared-output`,
+`code-review`, `judge`, `verifier`, `repo-commands`, and `project/<name>` for each gate or step the
+project names. A second run of a gate keeps the name and puts what it covered in parentheses:
+`gate: verifier (round 2) - ran - found 1 - ...`. A gate that did not apply still gets its line, as
+`skipped` with why. XS owes `tests` and `code-review`. `found` counts what that gate turned up that led
+to a change - a fix, a criterion, a question - not notes or refuted claims, so later runs show which
+gates earn their cost. A push, a CI result, a review or a merge is not a gate: write it as
+`event: <what happened>`. `sail_next.py` warns about any other name and, from the PR stage on, about a
+gate with no line. The push question, the "mark it ready?" question and the final report show this list
+as it is in the file, so the user never has to ask whether a gate ran.
 
 ## 4. PR (stop before the first push)
 
@@ -391,7 +398,7 @@ List follow-ups (out-of-scope findings, residual risks) in the final report. Rai
 only after the user agrees, and never add scope to a ticket that is already in review, test or done:
 use an open ticket or a new one.
 
-Write the PR's URL to `sail.md` as `pr: <url>`, then a `## Handoff` into `.specs/STATE.md` (PR
+Write the PR's URL to `sail.md` as `pr: <url>` and nothing else on that line, then a `## Handoff` into `.specs/STATE.md` (PR
 state, pending reviews, flaky tests, next step), and give the final report.
 
 ## 5. Dock (stop before mark ready)
@@ -416,7 +423,7 @@ the status line (rule 7) this turn opens with. Then:
 - **After a fix that changed behaviour**, run the tests for the touched files and walk or probe again
   what it touched, adding to `**Walked:**`, then one `ship:verifier` round scoped to the new commits,
   as in Validate step 7, so the verified range ends at the commit you push. These rounds answer new
-  comments, so they do not count toward Validate's two. Write each as a `gate:` line. A fix bigger
+  comments, so they do not count toward Validate's two. Write each as a `gate: verifier (dock <n>)` line. A fix bigger
   than S, or one that opens a one-way door, is a stop.
 - **New scope is not a Dock fix.** Work that adds a criterion the goal does not state, or reaches a
   screen, route or job the diff did not touch, is a scope amendment even when the user approves it
@@ -427,7 +434,7 @@ Then push (no stop while the PR is a draft), re-trigger the review bot as the pr
 the Handoff. Update the PR's title and body whenever what they say is no longer true: after a push,
 and also after a decision, a resolved conflict or a scope amendment that came with no push.
 
-Stop and ask "mark it ready?" when the review bot gives its done signal, every check is green at
+Stop and ask "mark it ready?", with the gate checklist in the same message, when the review bot gives its done signal, every check is green at
 `HEAD`, the project's steps before ready that apply have run, and no review thread is waiting on an
 answer. With no review bot, green checks and no open
 thread are enough. Never mark the PR ready yourself. Once the user marks it or says to, every
@@ -454,7 +461,7 @@ amendment that no longer shows what the PR does is recorded again.
 Give it when the draft PR opens, and again, shorter, at the Dock stop.
 
 Open with the status line (rule 7), then the goal, then any `red` gate, then the decisions you made for the user: each `assumed:`
-line `sail_next.py` lists from `sail.md` and `request.md`, one line each, then the rest of the gate checklist. Then: what changed, the size and why, what ran live (walked,
+line `sail_next.py` lists from `sail.md` and `request.md`, one line each, then the rest of the gate checklist. Then: what changed, how many findings were fixed in the PR, the size and why, what ran live (walked,
 probed, or handed to the user), for M/L the fresh reviewer's verdict and what its fix pass changed, the judge and
 verifier verdicts (what was fixed, what was refuted), the principles that changed a decision, open
 decisions, follow-ups with their size, and the PR link. In the Dock report: the review comments and

@@ -23,8 +23,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sail_next import amendment_error  # noqa: E402
-from status_hook import pr_view, session_run, stage_order  # noqa: E402
+from sail_next import amendment_error, pr_view  # noqa: E402
+from status_hook import session_run, stage_order  # noqa: E402
 
 GIT = r"(?:^|[;&|(\n])\s*git\s+(?:-C\s+(\S+)\s+|-c\s+\S+\s+)*"
 PUSH_RE = re.compile(GIT + r"push\b([^;&|\n]*)")
