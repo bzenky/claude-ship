@@ -168,8 +168,11 @@ call never stays out silently: when a wrong guess is cheap to undo, take the rec
 `assumed:` line and fix it (M/L asks it in the push question); when it is not, ask it, and only the
 user's answer keeps it out, as a note that names them. A finding you judge wrong is refuted with its
 evidence, not deferred.
-Write each follow-up as `follow-up: <finding> - <size> - <a, b or c: why>`. Raise it in the tracker
-only after the user agrees. The fresh reviewer's notes count as findings: its one fix pass leaves
+Write each follow-up in `sail.md` as `follow-up: <finding> - <size>, <files> - risk <low|medium|high>:
+<what could break> - <a, b or c: why>`. Wherever you show one, show all of that and offer "fix it here"
+next to "raise a ticket", with the one you recommend, so the user never has to ask how big or how risky
+it is. When they choose here, new scope goes through `## Scope amendment`; anything else is fixed as a
+finding, and its line becomes `fixed:`. Raise it in the tracker only after the user agrees. The fresh reviewer's notes count as findings: its one fix pass leaves
 them alone, so fix them after that pass is committed, with the findings of Validate steps 3-6.
 
 **No is an acceptable answer.** Asked whether to do something, invited to add scope, or shown an
@@ -464,5 +467,5 @@ Open with the status line (rule 7), then the goal, then any `red` gate, then the
 line `sail_next.py` lists from `sail.md` and `request.md`, one line each, then the rest of the gate checklist. Then: what changed, how many findings were fixed in the PR, the size and why, what ran live (walked,
 probed, or handed to the user), for M/L the fresh reviewer's verdict and what its fix pass changed, the judge and
 verifier verdicts (what was fixed, what was refuted), the principles that changed a decision, open
-decisions, follow-ups with their size, and the PR link. In the Dock report: the review comments and
+decisions, follow-ups with their size, files and risk, and the PR link. In the Dock report: the review comments and
 how each was answered, the checks, and what is left before "ready". Every claim labelled.

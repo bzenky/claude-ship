@@ -530,8 +530,10 @@ def case_gate_names_are_checked_and_missing_gates_listed():
 def case_fixes_and_old_events_stay_out_of_the_decisions():
     extra = "fixed: held Enter - XS, form.py\nassumed: fixed the label in this PR - XS, form.py\n"
     code, out = run(dock_project(extra + "assumed: fixed fee kept - the ticket says so\n"
+                                 + "follow-up: slow query - S, db.py - risk low: ordering - b: other ticket\n"
                                  + "".join(f"event: push {i}\n" for i in range(7))))
     assert "8 assumed" in out and "2 findings fixed in this PR" in out and "held Enter" not in out, out
+    assert "follow-up (fix here or raise?): slow query - S, db.py - risk low" in out, out
     assert "fixed fee kept" in out and "2 earlier events" in out and "push 6" in out and "push 1\n" not in out, out
 
 

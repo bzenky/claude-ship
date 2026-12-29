@@ -16,6 +16,7 @@ sail.md holds one `key: value` per line (a leading `- ` is fine):
     stage: <one of the stages below for that size>
     assumed: <decision> - <why>        (any number)
     fixed: <finding> - <size>, <files> (any number; a finding fixed in this PR, not a decision)
+    follow-up: <finding> - <size>, <files> - risk <level>: <what could break> - <a, b or c: why>
     gate: <name> - <ran|skipped|red> - found <n> - <result or why>   (any number)
     event: <what happened in Dock>     (any number: a push, a CI result, a bot or human review, a merge)
     pr: <url>                          (once the draft PR is open; only the URL)
@@ -108,7 +109,7 @@ GATE_RE = re.compile(r"^(" + "|".join(GATES["M"]) + r"|project/[\w.-]+)(?:\s*\([
 OLD_FIXED_RE = re.compile(r"^fixed\b.*\bin this PR\b", re.IGNORECASE)
 EVENTS_SHOWN = 5
 SPEC_STAGES = {"build", "validate/0-rebase", "validate/1-shared", "validate/2-review"}
-FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|fixed|gate|event|pr|amendment|reopened|closed)\s*:\s*(.*)$",
+FIELD_RE = re.compile(r"^(?:-\s+)?(goal|size|base|stage|assumed|fixed|follow-up|gate|event|pr|amendment|reopened|closed)\s*:\s*(.*)$",
                       re.IGNORECASE)
 MISFILED_RE = re.compile(r"^(?:-\s+)?(?!amendment\b|reopened\b|goal\b)\w+\s*:\s*scope amendment\b", re.IGNORECASE)
 AMEND_TARGET = {"XS": "build", "S": "build", "M": "plan", "L": "plan"}
@@ -116,7 +117,8 @@ STAGE_LINE_RE = re.compile(r"^(?:-\s+)?stage\s*:.*$", re.IGNORECASE | re.MULTILI
 
 
 def read_sail(path):
-    fields, assumed, gates = {"amendment": 0, "reopened": 0, "fixed": 0, "events": [], "closed": []}, [], []
+    fields, assumed, gates = {"amendment": 0, "reopened": 0, "fixed": 0, "events": [], "closed": [],
+                              "follow-up": []}, [], []
     for line in read_lines(path):
         m = FIELD_RE.match(line)
         if not m:
@@ -130,8 +132,8 @@ def read_sail(path):
             gates.append(value)
         elif key == "event":
             fields["events"].append(value)
-        elif key == "closed":
-            fields["closed"].append(value)
+        elif key in ("closed", "follow-up"):
+            fields[key].append(value)
         elif key == "pr" and fields.get("pr") and not value.startswith("http"):
             fields["events"].append(value)  # a note filed under `pr:` must not hide the URL
         elif key in ("amendment", "reopened"):
@@ -323,6 +325,7 @@ def report(root):
         if len(events) > EVENTS_SHOWN:
             out.append(f"  {len(events) - EVENTS_SHOWN} earlier events in sail.md")
         out += [f"  event: {e}" for e in events[-EVENTS_SHOWN:]]
+        out += [f"  follow-up (fix here or raise?): {u}" for u in fields["follow-up"]]
         if fields["fixed"]:
             out.append(f"  {fields['fixed']} findings fixed in this PR (sail.md), not decisions")
         out += [f"  assumed ({src}): {a}" for a, src in decisions]

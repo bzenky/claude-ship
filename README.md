@@ -25,7 +25,7 @@ INTAKE → PLAN → BUILD → VALIDATE → PR → DOCK
 | --- | --- | --- |
 | `sail` skill | `/ship:sail` | Runs the whole flow for one change |
 | `the-judge` skill (bundled) | `/ship:the-judge` | Evidence-first code review that `sail` runs as its last review pass |
-| `review` skill | `/ship:review` | Reviews a PR chat-only in its own worktree and state folder (plus the test isolation your profile sets up), so reviews in parallel threads don't collide; re-checks every finding before drafting, lints drafts against your comment voice, posts exactly what you saw, then handles updates, replies, re-checks, resolves and approvals; repo specifics come from `.claude/review-profile.md` in the repo or `~/.claude/review-profiles/<repo>.md` |
+| `review` skill | `/ship:review` | Reviews a PR chat-only in its own worktree and state folder (plus the test isolation your profile sets up), so reviews in parallel threads don't collide; re-checks every finding before drafting and shows what it ran for each, lints drafts against your comment voice, posts exactly what you saw, then handles updates, replies, re-checks, resolves and approvals; repo specifics come from `.claude/review-profile.md` in the repo or `~/.claude/review-profiles/<repo>.md` |
 | `verifier` agent | spawned by `sail` | Tries to refute the-judge's findings with evidence and mutations, then hunts the diff for missed blockers |
 
 ## How `sail` works
@@ -97,7 +97,8 @@ the changed behaviour runs through, and not another copy of the defect the reque
 never keeps a finding out on its own. A finding that needs a product call is fixed on the
 recommendation when a wrong guess is cheap to undo; otherwise it is asked, and only your answer keeps
 it out. Whatever the run leaves as it is goes in the PR body's notes with who decided, and the notes
-never replace a fix the rule above asks for. Follow-ups go to the tracker only after you agree.
+never replace a fix the rule above asks for. Each follow-up shows its size, files
+and risk, with fixing it here as an option, and goes to the tracker only after you agree.
 
 **One ticket, one PR.** Splitting a change into several PRs, or stacking it on another PR's branch, is
 asked as its own question with its cost, never approved inside a plan's "ok". When the scope grows
