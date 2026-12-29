@@ -346,20 +346,19 @@ backstop.
    for a test that flips, references/build.md). A later run on the same base commit compares against
    that list instead of running the base again.
 
-If the project defines a security gate skill, run it after step 8 when the change is security work or
-the project's rules say the change needs it (for example a new entry point, sign-in, tokens or
-permissions); its NO-GO stops the PR. Decide it from the diff as it stands, not from the plan: a
-server or API change that came in later still owes it.
+**Project gates.** The project's `CLAUDE.md` or the user's memory may name gates of its own, each with
+when it applies. Run each one that applies after step 8; a failing verdict stops the PR. Decide it from
+the diff as it stands, not from the plan: a change that came in later can still owe one.
 
 **Project steps before ready.** The project's `CLAUDE.md` or the user's memory may name steps to run
-before a PR is marked ready, such as an evidence comment or a handoff skill. They may apply only to
+before a PR is marked ready. They may apply only to
 some releases, labels or bases; check which ones apply to this change at intake and record each as
 `assumed:`. Each one that applies is a gate, and it runs in Dock before the "mark it ready?" stop.
 
 **Gate checklist.** Keep one line per gate in `sail.md` as `gate: <name> - <ran|skipped|red> - found
 <n> - <result or why skipped>`, written when the gate finishes: for M/L the plan-break round, then
 tests for touched files, walk, shared-output tests, fresh reviewer (M/L), code-review, judge,
-verifier, the repo's commands, the security gate, and the project's steps before ready. XS lists the gates it runs. `found` counts what
+verifier, the repo's commands, the project's gates, and its steps before ready. XS lists the gates it runs. `found` counts what
 that gate turned up that led to a change - a fix, a criterion, a question - not notes or refuted
 claims, so later runs show which gates earn their cost. The push question and the final report show
 this list as it is in the file, so whether a gate ran is never left to memory.
@@ -446,7 +445,7 @@ included; tests and a verifier round in Dock don't replace it. M/L: `--stage pla
 the new criteria and their questions, and the user's approval. S: `--stage build` with the new
 `assumed:` lines in `request.md`. In both, rewrite `sail.md`'s `goal:` line to cover the new scope
 before any brief quotes it. Then every stage runs again from there, scoped to the new commits:
-the walk for any new screen or route, the gates of Validate, the security gate and the project's
+the walk for any new screen or route, the gates of Validate, the project's own gates and its
 steps before ready, decided again for the diff as it now stands. Evidence recorded before the
 amendment that no longer shows what the PR does is recorded again.
 

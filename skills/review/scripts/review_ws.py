@@ -271,8 +271,8 @@ def strip_code(s):
 
 INTERNAL_ID = re.compile(r"\b[FD]\d{1,2}\b")
 TICKET_ID = re.compile(r"\b(?:R|AC)\d{1,2}\b")
-JARGON = re.compile(r"go with conditions|no-go|\bshould-fix\b|\bblocker\b|\bnit:|\bverdict\b|the-judge|\bverifier\b"
-                    r"|security-gate|conformance", re.I)
+JARGON = re.compile(r"\bshould-fix\b|\bblocker\b|\bnit:|\bverdict\b|the-judge|\bverifier\b"
+                    r"|conformance", re.I)
 EMOJI = re.compile("[\U0001F534\U0001F7E0\U0001F7E1\U0001F7E3]")
 FIX = re.compile(r"\b(should we|can we|could we|we should|you should|instead of|suggest|consider|fix:|"
                  r"belongs in|move (it|this)|how about|why not)\b", re.I)

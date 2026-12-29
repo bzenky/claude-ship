@@ -1,6 +1,6 @@
 ---
 name: review
-description: 'Reviews a pull request, chat only, in its own worktree and state folder so several reviews can run at once in separate threads: reads the ticket, sizes the review, runs /code-review, the-judge and one verifier (plus the repo profile''s extra gates), re-checks every finding itself, then shows the findings and, for someone else''s PR, ready-to-post comments; later checks the author''s updates, re-checks fixes, resolves threads and approves. Reads a repo profile (`.claude/review-profile.md` in the repo, or `~/.claude/review-profiles/<repo>.md`) for ticket lookup, test isolation, commands that must not overlap, what counts as risky and the comment voice. Use when the user says "review #123", "sec review #123", "/ship:review", "review this PR", "check updates" on a PR this skill reviewed, or asks for a re-check after the author pushed. Do NOT use for the validate stage of a /ship:sail run (sail has its own), for answering review comments on your own PR, or for posting anything before the user approves it.'
+description: 'Reviews a pull request, chat only, in its own worktree and state folder so several reviews can run at once in separate threads: reads the ticket, sizes the review, runs /code-review, the-judge and one verifier (plus the repo profile''s extra gates), re-checks every finding itself, then shows the findings and, for someone else''s PR, ready-to-post comments; later checks the author''s updates, re-checks fixes, resolves threads and approves. Reads a repo profile (`.claude/review-profile.md` in the repo, or `~/.claude/review-profiles/<repo>.md`) for ticket lookup, test isolation, commands that must not overlap, what counts as risky and the comment voice. Use when the user says "review #123", "/ship:review", "review this PR", "check updates" on a PR this skill reviewed, or asks for a re-check after the author pushed. Do NOT use for the validate stage of a /ship:sail run (sail has its own), for answering review comments on your own PR, or for posting anything before the user approves it.'
 ---
 
 # Review
@@ -56,8 +56,8 @@ Pick one tier from the diff and the ticket, with one line of why:
 | default | anything else | `/code-review medium` → the-judge → verifier |
 | risky | the profile's risky list (default: money, auth, migrations, data deletion) | `/code-review high` → the-judge → verifier |
 
-Add each extra gate the profile lists when its trigger matches the diff. "sec review" always adds the
-profile's security gate, whatever the tier.
+Add each extra gate the profile lists when its trigger matches the diff or the
+user's request, whatever the tier.
 
 ## 3. Checks
 

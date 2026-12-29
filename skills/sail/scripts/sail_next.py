@@ -280,7 +280,7 @@ def set_stage(root, stage, feature=None):
     print(f"`{feature}`: stage set to {stage}")
     if fields.get("pr") and stage != "done" and order.index(stage) < at:
         print(f"`{feature}`: scope amendment on an open PR: every stage from {stage} to dock runs again, "
-              "scoped to the new commits; walk, Validate gates, security gate and the project's steps "
+              "scoped to the new commits; walk, Validate gates, the project's gates and its steps "
               "before ready are owed again for the diff as it now stands; update the PR body")
     return None
 

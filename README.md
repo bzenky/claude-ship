@@ -72,9 +72,8 @@ steer it:
    the mutation checks: during the build, the author only watches each regression test fail without its
    fix, so no rule is mutated twice.
 6. Fixes, then at most one more scoped verifier round; the repo's test, build and lint commands pass.
-7. The project's security gate when the diff as it stands needs it, and any steps your `CLAUDE.md` or
-   memory names before a PR is marked ready (an evidence comment, a handoff skill), for the releases
-   they apply to.
+7. Any gates your `CLAUDE.md` or memory names, when the diff as it stands needs them, and any steps
+   they name before a PR is marked ready, for the releases they apply to.
 
 A test that flips on the same code gets five runs, then goes on the known-failures list as flaky
 (or is fixed, when the base is green), instead of looping until it looks stable.

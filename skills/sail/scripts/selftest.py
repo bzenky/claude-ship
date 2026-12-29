@@ -127,7 +127,7 @@ def case_back_with_an_open_pr_prints_the_amendment():
     root = project({"list-filter": {"sail.md": S_RUN.replace("stage: validate/1-shared", "stage: dock")
                                     + "pr: https://example.test/pr/1\n"}})
     code, out = run(root, "--stage", "build")
-    assert code == 0 and "scope amendment" in out and "security gate" in out, out
+    assert code == 0 and "scope amendment" in out and "the project's gates" in out, out
     code, out = run(root, "--stage", "validate/0-rebase")
     assert code == 0 and "scope amendment" not in out, out
 
